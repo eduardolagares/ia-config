@@ -1,6 +1,6 @@
 ---
-VERSION: "0.3.0"
-description: Domain layer routing — query (pedido de leitura ou valor calculado) vs use case (mutação) vs rule (pergunta Boolean) vs infrastructure vs scope
+VERSION: "0.4.0"
+description: Domain layer routing — query (pedido de leitura ou valor calculado) vs use case (mutação) vs rule (pergunta Boolean) vs infrastructure vs adapters vs compatibility vs scope
 alwaysApply: true
 ---
 # Domain layer routing
@@ -14,10 +14,14 @@ Escolha **uma** forma por responsabilidade — detalhes nas rules por camada. Um
 | Ação que **muta** objetos (controller action, job) | `Criar…` / `Cancelar…` | `app/domains/**/use_cases/` | `use_cases.mdc` |
 | Pergunta de domínio (`esta`, `tem`, `possui`, `pode`) → **Boolean** | `ClienteEsta…` / `…Pode…` | `app/domains/**/rules/` | `rule_objects.mdc` |
 | I/O, gems, gateways ou parsers **só deste domínio** | `Ler…` | `app/domains/**/infrastructure/` | `infrastructure.mdc` |
+| Tradução **permanente** entre formato externo (API, webhook, arquivo, token/JSON na versão atual) e modelo do domínio — sem I/O, sem decisão | `Traduzir…` / `Serializar…` / `Desserializar…` | `app/domains/**/adapters/` | `adapters.mdc` |
+| Levar versão antiga de formato **próprio** (token, job, JSONB com `versao`) até a atual — **transitório** | `Compatibilizar…` | `app/domains/**/compatibility/` | `compatibility.mdc` |
 | Filtro one-liner, só no model | scope sem verbo de pedido | `scope` no model | `models.mdc` |
 
 - Controllers/jobs **chamam** use cases / queries — não embutem regras (`controllers.mdc`).
 - Use cases **delegam** gates a rule objects — não duplicam corpo de regra (`use_cases.mdc`).
 - Use cases **chamam** infrastructure para I/O — gems não vazam para `use_cases` / `queries` / `rules` (`infrastructure.mdc`).
+- Formato externo entra e sai **só** por adapters — nomes externos não chegam a use case / query / rule (`adapters.mdc`).
+- Compatibility roda **antes** do domínio, dentro ou logo após o adapter de leitura — rules, queries e use cases nunca chamam direto (`compatibility.mdc`).
 - Naming de classes, métodos e variáveis em domínio → `naming-rails.mdc` (§ Teste do nome antes de tudo).
 - Não force a layer pelo nome: se o resultado não cabe no contrato da layer (rule que precisa devolver número, use case que não grava nada), a layer está errada — troque a layer, não entorte o nome.

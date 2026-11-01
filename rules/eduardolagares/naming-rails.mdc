@@ -1,5 +1,5 @@
 ---
-VERSION: "3.0.0"
+VERSION: "3.1.0"
 description: Naming Rails — teste do nome (o nome diz o que faz/devolve); rule = pergunta Boolean (esta/tem/pode); query = pedido de leitura ou valor calculado (obter/calcular/…); use case = mutação
 alwaysApply: true
 ---
@@ -61,6 +61,8 @@ Forma correta (idioma, sufixo, verbo da tabela) **não basta**. O nome tem de di
 | Query | pedido de leitura + `Query` | `ObterPedidosRecentesQuery` |
 | Rule | pergunta de domínio, sem `?` | `ClienteEstaPortador` |
 | Infrastructure | `VerbNoun` | `LerPlanilha` |
+| Adapter | `Traduzir…` / `Serializar…` / `Desserializar…` + formato + fonte | `TraduzirWebhookDoPagarme`, `DesserializarTokenDeIngresso` |
+| Compatibility | `Compatibilizar…` + formato próprio | `CompatibilizarTokenDeIngresso` |
 | Model AR | substantivo singular | `Pedido`, `Ingresso` |
 | Validator | `…Validator` | `CpfValidator` |
 | Job | `…Job` | `EnviarConfirmacaoJob` |

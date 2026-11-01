@@ -1,0 +1,75 @@
+---
+VERSION: "0.1.0"
+description: Adapters de domínio — tradução permanente entre formato externo e modelo do domínio em app/domains/**/adapters/
+alwaysApply: true
+---
+# Domain adapters
+
+**Propósito:** traduzir entre formatos externos e o modelo do domínio. A tradução é **permanente**: existe enquanto a integração existir.
+
+- Naming de métodos/variáveis → `naming-rails.mdc`. Nome de classe = verbo de tradução + formato + fonte: **`traduzir`**, **`serializar`**, **`desserializar`**. Ex.: `TraduzirWebhookDoPagarme`, `SerializarTokenDeIngresso`, `DesserializarTokenDeIngresso`.
+- **When:** payload de API terceira, gateway, webhook, arquivo importado; serialização e desserialização de tokens, JSONs ou mensagens **na versão atual**; mapeamento de nomes e estruturas externas para nomes do domínio.
+- **Else:** decide algo de negócio → rule (`rule_objects.mdc`); lê estado → query (`query_objects.mdc`); orquestra efeitos → use case (`use_cases.mdc`); faz I/O ou encapsula gem → infrastructure (`infrastructure.mdc`); leva versão antiga de formato **próprio** até a atual → compatibility (`compatibility.mdc`).
+- **NS:** `DominioX::Adapters::Y::`. **Path:** `app/domains/<domain>/adapters/**/name.rb` ↔ nested `Y::`.
+
+## Invariants
+
+- **Contrato:** entrada = formato externo; saída = formato do domínio (`Hash` com nomes do domínio, `Data`, kwargs prontos para use case). Ou o inverso, em adaptador da outra direção.
+- **Só tradução:** sem regra de negócio, sem decisão, sem `Failure` de domínio. Mapear valor externo → valor do domínio (ex.: `"paid"` → `:pago`) é tradução; decidir o que fazer com `:pago` não é.
+- **Sem I/O próprio:** não busca, não grava, não chama HTTP, não enfileira. Quem busca o dado (infrastructure, controller, job) entrega o payload ao adaptador.
+- **Fronteira:** o domínio não conhece o formato externo. Nomes externos (`amount`, `customer_id`) não passam do adaptador para use case / query / rule.
+- **Um adaptador por fonte ou direção:** `SerializarTokenDeIngresso` e `DesserializarTokenDeIngresso` são duas classes; Pagarme e Stripe são duas classes.
+- **API:** `def self.call(...) = new(...).call`. Input por kwargs (`payload:`, `token:`, `pagamento:`) — **nunca** raw `params`.
+- **Função pura:** não muta a entrada; mesma entrada → mesma saída.
+- **Valor externo desconhecido:** `fetch` em chave e mapa → `KeyError` explícito. Nunca `nil` silencioso.
+- **Formato próprio versionado:** o adaptador de leitura chama `compatibility/` **antes** de mapear (`compatibility.mdc`); o adaptador de escrita grava `versao` = `VERSAO_ATUAL` da compatibility correspondente.
+
+## Do not
+
+- Regra de negócio ou gate (`if pedido.cancelado?`); consulta AR (`Model.find`, `where`); HTTP, arquivo, fila; um adaptador cobrindo duas fontes ou as duas direções; nome externo vazando para o domínio; tratar versão antiga dentro do adaptador com `if payload["versao"] == 1` (isso é `compatibility/`); sufixo genérico (`*Adapter`, `*Mapper`, `*Converter`) no lugar do verbo.
+
+## Layout
+
+```text
+app/domains/dominio_pagamentos/
+├── use_cases/
+├── queries/
+├── rules/
+├── infrastructure/
+│   └── buscar_cobranca_no_pagarme.rb   # I/O: devolve o JSON cru
+└── adapters/
+    └── traduzir_webhook_do_pagarme.rb  # DominioPagamentos::Adapters::TraduzirWebhookDoPagarme
+```
+
+## Reference skeleton
+
+```ruby
+# frozen_string_literal: true
+
+# Recebe o webhook de cobrança do Pagarme e devolve os atributos do pagamento no domínio.
+module DominioPagamentos
+  module Adapters
+    class TraduzirWebhookDoPagarme
+      STATUS_DO_PAGAMENTO = { "paid" => :pago, "refused" => :recusado, "refunded" => :estornado }.freeze
+
+      # @return [Hash{Symbol => Object}]
+      def self.call(payload:)
+        new(payload:).call
+      end
+
+      def initialize(payload:)
+        @payload = payload
+      end
+
+      # @return [Hash{Symbol => Object}]
+      def call
+        {
+          transacao_externa_id: @payload.fetch("id"),
+          status: STATUS_DO_PAGAMENTO.fetch(@payload.fetch("status")),
+          valor: BigDecimal(@payload.fetch("amount")) / 100
+        }
+      end
+    end
+  end
+end
+```

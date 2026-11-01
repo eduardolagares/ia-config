@@ -1,5 +1,5 @@
 ---
-VERSION: "1.33.0"
+VERSION: "1.34.0"
 description: "README do baladapp-ia-config — visão geral, instalação, atualização e skills opcionais."
 ---
 
@@ -99,10 +99,12 @@ Regras `.mdc` copiadas para `rules/eduardolagares/` no destino. **Todas** usam *
 
 | Arquivo | Tema |
 |---------|------|
-| `domain-layer.mdc` | Router da camada de domínio — query vs use case vs rule vs infrastructure vs scope. |
+| `domain-layer.mdc` | Router da camada de domínio — query vs use case vs rule vs infrastructure vs adapters vs compatibility vs scope. |
 | `responsibilities.mdc` | Uma responsabilidade por classe/método; layers + estrutura do projeto; extrair só com motivo. |
 | `git-branch-naming.mdc` | Nome de branch git — `dev-<kebab-case>`; sem `feat/`/`fix/`/etc. |
 | `infrastructure.mdc` | Infrastructure de domínio — I/O, gems e integrações locais em `app/domains/**/infrastructure/`. |
+| `adapters.mdc` | Adapters de domínio — tradução permanente entre formato externo e domínio em `app/domains/**/adapters/`; sem I/O, sem decisão. |
+| `compatibility.mdc` | Compatibility de domínio — leva versões antigas de formatos próprios (`versao`) até a atual em `app/domains/**/compatibility/`; transitório. |
 | `naming-rails.mdc` | Naming Rails — teste do nome (o nome diz o que faz/devolve); rule = `esta`/`tem`/`possui`/`pode`; query = `obter`/`calcular`/… + `Query`; use case = mutação. |
 | `ruby.mdc` | Estilo Ruby — kwargs, fluxo de controle, sem meta desnecessária; naming → `naming-rails.mdc`. |
 | `clean_code_ruby.mdc` | Clean code Rails — time zones, erros, fronteiras AR. |

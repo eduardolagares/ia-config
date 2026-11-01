@@ -1,5 +1,5 @@
 ---
-VERSION: "0.1.0"
+VERSION: "0.1.1"
 description: Infrastructure de domínio — I/O, gems e integrações locais em app/domains/**/infrastructure/
 alwaysApply: true
 ---
@@ -21,7 +21,7 @@ alwaysApply: true
 
 - File readers / parsers locais (ex.: `LerPlanilha`).
 - Gateways locais (API de terceiro só deste domínio, ex.: emissor de NF em Vendas).
-- Adaptadores de persistência **não-AR** ou mapeamento de dados brutos (CSV → rows). Composição `ActiveRecord::Relation` → `queries/`.
+- Persistência **não-AR** ou leitura de dados brutos (CSV → rows). Composição `ActiveRecord::Relation` → `queries/`. Traduzir os dados brutos para nomes do domínio → `adapters/` (`adapters.mdc`).
 
 ## Do not
 

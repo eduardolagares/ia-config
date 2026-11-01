@@ -1,5 +1,5 @@
 ---
-VERSION: "0.2.3"
+VERSION: "0.3.0"
 description: Uma responsabilidade por classe/método — layers existentes, estrutura do projeto, sem inventar pasta
 alwaysApply: true
 ---
@@ -9,7 +9,7 @@ alwaysApply: true
 
 ## Antes de criar classe (obrigatório)
 
-1. **Layer existente** — a responsabilidade encaixa em query / use case / rule / infrastructure / scope / model / controller / job / presenter? (`domain-layer.mdc`). Se encaixa, **use essa layer** — não invente `*Service` paralelo.
+1. **Layer existente** — a responsabilidade encaixa em query / use case / rule / infrastructure / adapter / compatibility / scope / model / controller / job / presenter? (`domain-layer.mdc`). Se encaixa, **use essa layer** — não invente `*Service` paralelo.
 2. **Estrutura do projeto** — localize pastas/namespaces já usados para essa layer (ex.: `app/domains/.../use_cases/`). Coloque a classe **lá**, no mesmo padrão de path e naming dos vizinhos.
 3. **Estrutura nova** — só se o utilizador **pedir explicitamente**. Sem pedido: não criar `app/services/`, `lib/domain/`, pasta de layer que o repo ainda não tem, nem “organização melhor” fora do que já existe.
 
@@ -22,7 +22,7 @@ Se a layer existe nas rules mas o projeto **ainda não tem** a pasta → pergunt
 - Use case: um fluxo (uma action/job). Não acumule Create+Update+Cancel na mesma classe.
 - Use case / query: `#call` **orquestra por padrão**; corpo **curto** pode executar inline (`use_cases.mdc`, `query_objects.mdc`).
 - Rule: uma **pergunta** (`esta`/`tem`/`possui`/`pode`) via `#result` (**nunca** `#call`); devolve só `Boolean`; costuma ser expressão curta inline (`rule_objects.mdc`).
-- Query: um **pedido de leitura** (`obter`/`identificar`/`montar`/`capturar`/`contar`/`calcular`) sem mutar estado (`query_objects.mdc`). Infrastructure: um I/O concreto.
+- Query: um **pedido de leitura** (`obter`/`identificar`/`montar`/`capturar`/`contar`/`calcular`) sem mutar estado (`query_objects.mdc`). Infrastructure: um I/O concreto. Adapter: uma fonte ou direção de tradução (`adapters.mdc`). Compatibility: um formato próprio, um passo por versão (`compatibility.mdc`).
 - Nomes dessas classes → referências em `naming-rails.mdc` (não inventar outra família de verbos).
 
 ## Não misturar (sempre separar)
@@ -33,6 +33,9 @@ Se a layer existe nas rules mas o projeto **ainda não tem** a pasta → pergunt
 | Orquestração + "pode X?" | use case + rule object |
 | SQL/filtro + mutação | query/scope + use case |
 | Gem/HTTP externo + regra | infrastructure + use case |
+| I/O + tradução de formato externo | infrastructure (busca) + adapter (traduz) |
+| Tradução de formato + decisão de negócio | adapter + rule / use case |
+| Versão antiga de formato próprio + tradução/domínio | compatibility + adapter |
 | Formatação/I18n/HTML + domínio | presenter/view + domínio |
 | Mail/job/API em callback AR | use case / job depois do save |
 

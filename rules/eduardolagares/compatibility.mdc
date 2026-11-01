@@ -1,0 +1,81 @@
+---
+VERSION: "0.1.0"
+description: Compatibility de domínio — leva versões antigas de formatos próprios até a versão atual em app/domains/**/compatibility/; transitório
+alwaysApply: true
+---
+# Domain compatibility
+
+**Propósito:** levar versões antigas de formatos **próprios** até a versão atual. É **transitório**: existe só enquanto dados antigos circulam.
+
+- Naming de métodos/variáveis → `naming-rails.mdc`. Nome de classe = **`Compatibilizar`** + formato. Ex.: `CompatibilizarTokenDeIngresso`, `CompatibilizarMensagemDeCobranca`.
+- **When:** token, payload persistido ou mensagem com campo `versao`; mudança de schema em que dados antigos ainda podem chegar (tokens emitidos, jobs enfileirados, JSONB salvo).
+- **Else:** formato de terceiro → adapter (`adapters.mdc`); dá para migrar os dados em lote no banco → migration/backfill (`migrations.mdc`).
+- **NS:** `DominioX::Compatibility::Y::`. **Path:** `app/domains/<domain>/compatibility/**/name.rb` ↔ nested `Y::`.
+
+## Invariants
+
+- **Contrato:** entrada = payload de qualquer versão suportada; saída = payload na versão atual, com `versao` atualizada.
+- **Um passo por versão:** cada entrada de `ATUALIZACOES` leva **N → N+1**. Passos encadeados; **nunca** pular versão (sem passo 1 → 3).
+- **Função pura:** `deep_dup` na entrada, sem mutação, sem I/O, sem consulta AR.
+- **Versão atual derivada:** `VERSAO_ATUAL = ATUALIZACOES.keys.max + 1`. Nunca constante solta que pode divergir dos passos.
+- **Sem versão = versão 1:** payload sem `versao` é tratado como `1`.
+- **Versão fora do suportado** (abaixo do passo mais antigo ou acima da atual) → `raise ArgumentError`. Nunca devolver payload parcial.
+- **Onde roda:** antes do domínio — dentro do adapter de leitura ou logo após ele (`adapters.mdc`). Rules, queries e use cases **nunca** chamam compatibility direto.
+- **Remoção documentada:** cada passo tem comentário dizendo **quando** pode sair (ex.: TTL do token expirado, fila drenada, backfill concluído). Remover do mais antigo para o mais novo; o passo mais novo define `VERSAO_ATUAL` e só sai com a classe inteira.
+- **API:** `def self.call(...) = new(...).call`, kwarg `payload:`.
+
+## Do not
+
+- Formato de terceiro aqui; passo que pula versão; mutar o payload recebido; I/O, AR ou regra de negócio no passo; `VERSAO_ATUAL` escrita à mão; chamar de use case / query / rule; passo sem condição de remoção; usar compatibility para dado que um backfill resolve.
+
+## Reference skeleton
+
+```ruby
+# frozen_string_literal: true
+
+# Recebe o payload do token de ingresso em qualquer versão suportada e devolve na versão atual.
+module DominioIngressos
+  module Compatibility
+    class CompatibilizarTokenDeIngresso
+      VERSAO_SEM_CAMPO = 1
+
+      ATUALIZACOES = {
+        # 1 → 2: `cliente_id` vira `portador_id`. Remover quando os tokens v1 expirarem (TTL 30 dias após o deploy da v2).
+        1 => ->(payload) { payload.except("cliente_id").merge("portador_id" => payload.fetch("cliente_id")) },
+        # 2 → 3: `setor` passa a ser obrigatório. Remover quando os tokens v2 expirarem (TTL 30 dias após o deploy da v3).
+        2 => ->(payload) { payload.merge("setor" => payload.fetch("setor", "pista")) }
+      }.freeze
+
+      VERSAO_ATUAL = ATUALIZACOES.keys.max + 1
+
+      # @return [Hash{String => Object}]
+      def self.call(payload:)
+        new(payload:).call
+      end
+
+      def initialize(payload:)
+        @payload = payload.deep_dup
+      end
+
+      # @return [Hash{String => Object}] payload na VERSAO_ATUAL
+      def call
+        versao = @payload.fetch("versao", VERSAO_SEM_CAMPO)
+        raise ArgumentError, "versao #{versao} não suportada" unless versao.between?(ATUALIZACOES.keys.min, VERSAO_ATUAL)
+
+        (versao...VERSAO_ATUAL).reduce(@payload) do |payload, versao_de_origem|
+          ATUALIZACOES.fetch(versao_de_origem).call(payload).merge("versao" => versao_de_origem + 1)
+        end
+      end
+    end
+  end
+end
+```
+
+Chamada a partir do adapter de leitura:
+
+```ruby
+def call
+  payload = ::DominioIngressos::Compatibility::CompatibilizarTokenDeIngresso.call(payload: JSON.parse(@token))
+  { ingresso_id: payload.fetch("ingresso_id"), portador_id: payload.fetch("portador_id"), setor: payload.fetch("setor") }
+end
+```
