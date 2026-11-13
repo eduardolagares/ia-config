@@ -1,0 +1,75 @@
+---
+VERSION: "0.1.0"
+description: Strategy de domínio — variantes intercambiáveis da mesma operação, escolhidas por chave de domínio, em app/domains/**/strategies/
+alwaysApply: true
+---
+# Domain strategies
+
+**Propósito:** a mesma operação tem variantes que mudam conforme uma chave de domínio (`forma_pagamento`, `tipo`, `canal`). Cada variante vira uma classe com o **mesmo contrato**; quem consome escolhe pela chave.
+
+- Naming de métodos/variáveis → `naming-rails.mdc`. Nome de classe = verbo da operação + variante. Ex.: `CalcularTaxaDoPix`, `CalcularTaxaDoCartao`, `EnviarNotificacaoPorEmail`. **Sem** sufixo `Strategy` / `Query` — a pasta já diz o padrão.
+- **When:** 2+ variantes da mesma operação, escolhidas por chave de domínio, com corpo que não cabe numa expressão **ou** `case` sobre a mesma chave repetido em mais de um lugar.
+- **Else:** variantes de uma expressão → `case` ou hash de valores no próprio dono; pergunta Boolean → rule (`rule_objects.mdc`); tradução por fonte externa → um adapter por fonte (`adapters.mdc`).
+- **NS:** `DominioX::Strategies::Familia::`. **Path:** `app/domains/<domain>/strategies/<familia>/name.rb` ↔ nested `Familia::`. Uma variante por arquivo.
+
+## Invariants
+
+- **Mesmo contrato:** todas as variantes da família têm `def self.call(...) = new(...).call` com os **mesmos** kwargs e o **mesmo** tipo de retorno. Kwarg que só uma variante usa = contrato errado — resolva antes de chamar ou separe a família.
+- **Contrato herdado da operação:** cálculo/leitura → read-only, devolve valor (como query, `query_objects.mdc`); efeito → devolve `Success` | `Failure` com `Dry::Monads` e pode chamar infrastructure (como use case, `use_cases.mdc`). Nunca misturar os dois na mesma família.
+- **Sem classe base:** contrato por duck typing. Nada de superclasse abstrata com `NotImplementedError`.
+- **Seleção por mapa:** o consumidor declara um mapa congelado chave → classe e escolhe com `fetch` (chave desconhecida → `KeyError`). Nunca `case` repetido, cadeia de `aplica?` nem `constantize` de string.
+- **Quem consome:** use case ou query do mesmo domínio. Controllers e jobs não escolhem variante. Outro domínio não chama estratégia direto — passa pela facade (`facade.mdc`).
+- **Isolada:** a variante não escolhe nem chama outra variante da família.
+- **Testes:** um arquivo de teste por variante; o teste do consumidor prova a seleção para cada chave do mapa.
+
+## Do not
+
+- Sufixo `Strategy` / `Policy` / `Handler`; superclasse abstrata; kwargs diferentes entre variantes; família que mistura leitura e efeito; seleção por `constantize`, `send` ou `case` espalhado; variante chamando outra variante; estratégia para duas variantes de uma linha.
+
+## Reference skeleton
+
+```ruby
+# frozen_string_literal: true
+
+# Devolve a taxa cobrada sobre o valor quando o pagamento é via Pix.
+module DominioPagamentos
+  module Strategies
+    module Taxas
+      class CalcularTaxaDoPix
+        PERCENTUAL = BigDecimal("0.0099")
+
+        # @return [BigDecimal]
+        def self.call(valor:)
+          new(valor:).call
+        end
+
+        def initialize(valor:)
+          @valor = valor
+        end
+
+        # @return [BigDecimal]
+        def call
+          (@valor * PERCENTUAL).round(2)
+        end
+      end
+    end
+  end
+end
+```
+
+Consumidor escolhendo pela chave:
+
+```ruby
+# Devolve a taxa cobrada sobre o valor conforme a forma de pagamento.
+class CalcularTaxaDoPagamentoQuery
+  CALCULOS_DE_TAXA = {
+    pix: ::DominioPagamentos::Strategies::Taxas::CalcularTaxaDoPix,
+    cartao: ::DominioPagamentos::Strategies::Taxas::CalcularTaxaDoCartao
+  }.freeze
+
+  # @return [BigDecimal]
+  def call
+    CALCULOS_DE_TAXA.fetch(@forma_pagamento).call(valor: @valor)
+  end
+end
+```

@@ -1,5 +1,5 @@
 ---
-VERSION: "1.34.0"
+VERSION: "1.35.0"
 description: "README do baladapp-ia-config — visão geral, instalação, atualização e skills opcionais."
 ---
 
@@ -99,12 +99,14 @@ Regras `.mdc` copiadas para `rules/eduardolagares/` no destino. **Todas** usam *
 
 | Arquivo | Tema |
 |---------|------|
-| `domain-layer.mdc` | Router da camada de domínio — query vs use case vs rule vs infrastructure vs adapters vs compatibility vs scope. |
+| `domain-layer.mdc` | Router da camada de domínio — query vs use case vs rule vs infrastructure vs adapters vs compatibility vs strategy vs facade vs scope. |
 | `responsibilities.mdc` | Uma responsabilidade por classe/método; layers + estrutura do projeto; extrair só com motivo. |
 | `git-branch-naming.mdc` | Nome de branch git — `dev-<kebab-case>`; sem `feat/`/`fix/`/etc. |
 | `infrastructure.mdc` | Infrastructure de domínio — I/O, gems e integrações locais em `app/domains/**/infrastructure/`. |
 | `adapters.mdc` | Adapters de domínio — tradução permanente entre formato externo e domínio em `app/domains/**/adapters/`; sem I/O, sem decisão. |
 | `compatibility.mdc` | Compatibility de domínio — leva versões antigas de formatos próprios (`versao`) até a atual em `app/domains/**/compatibility/`; transitório. |
+| `strategy.mdc` | Strategy de domínio — variantes da mesma operação com contrato idêntico em `app/domains/**/strategies/`; seleção por mapa + `fetch`. |
+| `facade.mdc` | Facade de domínio — única porta de um domínio para os outros em `app/domains/<dominio>/facade.rb`; só delegação de uma linha. |
 | `naming-rails.mdc` | Naming Rails — teste do nome (o nome diz o que faz/devolve); rule = `esta`/`tem`/`possui`/`pode`; query = `obter`/`calcular`/… + `Query`; use case = mutação. |
 | `ruby.mdc` | Estilo Ruby — kwargs, fluxo de controle, sem meta desnecessária; naming → `naming-rails.mdc`. |
 | `clean_code_ruby.mdc` | Clean code Rails — time zones, erros, fronteiras AR. |

@@ -1,6 +1,6 @@
 ---
-VERSION: "0.4.0"
-description: Domain layer routing — query (pedido de leitura ou valor calculado) vs use case (mutação) vs rule (pergunta Boolean) vs infrastructure vs adapters vs compatibility vs scope
+VERSION: "0.5.0"
+description: Domain layer routing — query (pedido de leitura ou valor calculado) vs use case (mutação) vs rule (pergunta Boolean) vs infrastructure vs adapters vs compatibility vs strategy vs facade vs scope
 alwaysApply: true
 ---
 # Domain layer routing
@@ -16,6 +16,8 @@ Escolha **uma** forma por responsabilidade — detalhes nas rules por camada. Um
 | I/O, gems, gateways ou parsers **só deste domínio** | `Ler…` | `app/domains/**/infrastructure/` | `infrastructure.mdc` |
 | Tradução **permanente** entre formato externo (API, webhook, arquivo, token/JSON na versão atual) e modelo do domínio — sem I/O, sem decisão | `Traduzir…` / `Serializar…` / `Desserializar…` | `app/domains/**/adapters/` | `adapters.mdc` |
 | Levar versão antiga de formato **próprio** (token, job, JSONB com `versao`) até a atual — **transitório** | `Compatibilizar…` | `app/domains/**/compatibility/` | `compatibility.mdc` |
+| Variantes intercambiáveis da mesma operação, escolhidas por chave de domínio (`forma_pagamento`, `tipo`) | `CalcularTaxaDoPix` (verbo + variante) | `app/domains/**/strategies/` | `strategy.mdc` |
+| Outro domínio precisa de ação, leitura ou pergunta deste domínio | `DominioX::Facade` (uma por domínio) | `app/domains/<domain>/facade.rb` | `facade.mdc` |
 | Filtro one-liner, só no model | scope sem verbo de pedido | `scope` no model | `models.mdc` |
 
 - Controllers/jobs **chamam** use cases / queries — não embutem regras (`controllers.mdc`).
@@ -23,5 +25,7 @@ Escolha **uma** forma por responsabilidade — detalhes nas rules por camada. Um
 - Use cases **chamam** infrastructure para I/O — gems não vazam para `use_cases` / `queries` / `rules` (`infrastructure.mdc`).
 - Formato externo entra e sai **só** por adapters — nomes externos não chegam a use case / query / rule (`adapters.mdc`).
 - Compatibility roda **antes** do domínio, dentro ou logo após o adapter de leitura — rules, queries e use cases nunca chamam direto (`compatibility.mdc`).
+- Strategies são escolhidas por use case / query do mesmo domínio via mapa congelado + `fetch` (`strategy.mdc`).
+- Outro domínio entra **só** pela facade — nunca importa use case / query / rule / strategy / infrastructure / adapter alheio (`facade.mdc`).
 - Naming de classes, métodos e variáveis em domínio → `naming-rails.mdc` (§ Teste do nome antes de tudo).
 - Não force a layer pelo nome: se o resultado não cabe no contrato da layer (rule que precisa devolver número, use case que não grava nada), a layer está errada — troque a layer, não entorte o nome.

@@ -1,0 +1,52 @@
+---
+VERSION: "0.1.0"
+description: Facade de domínio — porta de entrada pública de um domínio para os outros domínios em app/domains/<dominio>/facade.rb
+alwaysApply: true
+---
+# Domain facade
+
+**Propósito:** ser a **única** porta pela qual outros domínios usam este domínio. Use cases, queries, rules, strategies e infrastructure ficam internos; a facade expõe só o que outro domínio precisa.
+
+- **When:** código do domínio A precisa de uma ação, leitura ou pergunta do domínio B.
+- **Else:** controller ou job da app → chama use case / query direto (`controllers.mdc`); código dentro do próprio domínio → chama a layer direto, nunca a própria facade.
+- **NS / Path:** uma por domínio. `app/domains/<domain>/facade.rb` ↔ `DominioX::Facade` (`module`, não instanciável).
+
+## Invariants
+
+- **Fronteira:** outro domínio chama **só** `::DominioX::Facade.metodo(...)`. Nunca `DominioX::UseCases::…`, `Queries::…`, `Rules::…`, `Strategies::…`, `Infrastructure::…`, `Adapters::…` de fora do domínio.
+- **Só delegação:** cada método é **uma linha** que chama um use case, query ou rule do próprio domínio. Sem regra de negócio, sem AR, sem I/O, sem compor duas chamadas. Precisa compor → crie o use case / query no domínio e delegue a ele.
+- **Nome do método = classe delegada** em `snake_case`, sem sufixo: `CriarPedido` → `criar_pedido`; `ObterPedidosRecentesQuery` → `obter_pedidos_recentes`; rule `ClientePodeCancelar` → `cliente_pode_cancelar?`.
+- **Mesmos kwargs** da classe delegada. **Mesmo retorno**, sem transformar (`Result`, valor, `ActiveRecord::Relation`, `Boolean`). Os `Failure(:simbolo)` expostos viram contrato público.
+- **YAGNI:** método entra quando outro domínio precisa dele. Domínio sem consumidor externo não tem facade.
+- **YARD:** cada método com `# @return [Tipo]`.
+- **Testes:** delegação de uma linha não tem teste próprio — o comportamento é testado na layer delegada. Teste do domínio consumidor **não** stuba a facade (classe da app, `test-quality-rails.mdc`).
+
+## Do not
+
+- Outro domínio importando classe interna; código do próprio domínio chamando a própria facade; lógica, `if`, AR ou I/O na facade; método que compõe duas layers; renomear ou transformar retorno; método “por via das dúvidas” sem consumidor; mais de uma facade por domínio; controller/job usando facade no lugar do use case.
+
+## Reference skeleton
+
+```ruby
+# frozen_string_literal: true
+
+# Porta de entrada do domínio de pedidos para os outros domínios.
+module DominioPedidos
+  module Facade
+    # @return [Dry::Monads::Result]
+    def self.criar_pedido(cliente:, evento:) = ::DominioPedidos::UseCases::Pedidos::CriarPedido.call(cliente:, evento:)
+
+    # @return [ActiveRecord::Relation<Pedido>]
+    def self.obter_pedidos_recentes(status: nil) = ::DominioPedidos::Queries::Pedidos::ObterPedidosRecentesQuery.call(status:)
+
+    # @return [Boolean]
+    def self.cliente_pode_cancelar?(cliente:, pedido:) = ::DominioPedidos::Rules::Pedidos::ClientePodeCancelar.result(cliente:, pedido:)
+  end
+end
+```
+
+Chamada a partir de outro domínio:
+
+```ruby
+return Failure(:cancelamento_negado) unless ::DominioPedidos::Facade.cliente_pode_cancelar?(cliente: @cliente, pedido: @pedido)
+```
