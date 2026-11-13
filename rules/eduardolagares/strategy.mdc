@@ -1,5 +1,5 @@
 ---
-VERSION: "0.1.0"
+VERSION: "0.2.0"
 description: Strategy de domínio — variantes intercambiáveis da mesma operação, escolhidas por chave de domínio, em app/domains/**/strategies/
 alwaysApply: true
 ---
@@ -7,7 +7,7 @@ alwaysApply: true
 
 **Propósito:** a mesma operação tem variantes que mudam conforme uma chave de domínio (`forma_pagamento`, `tipo`, `canal`). Cada variante vira uma classe com o **mesmo contrato**; quem consome escolhe pela chave.
 
-- Naming de métodos/variáveis → `naming-rails.mdc`. Nome de classe = verbo da operação + variante. Ex.: `CalcularTaxaDoPix`, `CalcularTaxaDoCartao`, `EnviarNotificacaoPorEmail`. **Sem** sufixo `Strategy` / `Query` — a pasta já diz o padrão.
+- Naming de métodos/variáveis → `naming-rails.mdc`. Nome de classe = verbo da operação + variante + sufixo **`Strategy`** (obrigatório). Ex.: `CalcularTaxaDoPixStrategy`, `CalcularTaxaDoCartaoStrategy`, `EnviarNotificacaoPorEmailStrategy`. Ficheiro `snake_case` espelha a classe: `calcular_taxa_do_pix_strategy.rb`.
 - **When:** 2+ variantes da mesma operação, escolhidas por chave de domínio, com corpo que não cabe numa expressão **ou** `case` sobre a mesma chave repetido em mais de um lugar.
 - **Else:** variantes de uma expressão → `case` ou hash de valores no próprio dono; pergunta Boolean → rule (`rule_objects.mdc`); tradução por fonte externa → um adapter por fonte (`adapters.mdc`).
 - **NS:** `DominioX::Strategies::Familia::`. **Path:** `app/domains/<domain>/strategies/<familia>/name.rb` ↔ nested `Familia::`. Uma variante por arquivo.
@@ -24,7 +24,7 @@ alwaysApply: true
 
 ## Do not
 
-- Sufixo `Strategy` / `Policy` / `Handler`; superclasse abstrata; kwargs diferentes entre variantes; família que mistura leitura e efeito; seleção por `constantize`, `send` ou `case` espalhado; variante chamando outra variante; estratégia para duas variantes de uma linha.
+- Classe sem sufixo `Strategy`; sufixo `Policy` / `Handler` / `Query` no lugar dele; superclasse abstrata; kwargs diferentes entre variantes; família que mistura leitura e efeito; seleção por `constantize`, `send` ou `case` espalhado; variante chamando outra variante; estratégia para duas variantes de uma linha.
 
 ## Reference skeleton
 
@@ -35,7 +35,7 @@ alwaysApply: true
 module DominioPagamentos
   module Strategies
     module Taxas
-      class CalcularTaxaDoPix
+      class CalcularTaxaDoPixStrategy
         PERCENTUAL = BigDecimal("0.0099")
 
         # @return [BigDecimal]
@@ -63,8 +63,8 @@ Consumidor escolhendo pela chave:
 # Devolve a taxa cobrada sobre o valor conforme a forma de pagamento.
 class CalcularTaxaDoPagamentoQuery
   CALCULOS_DE_TAXA = {
-    pix: ::DominioPagamentos::Strategies::Taxas::CalcularTaxaDoPix,
-    cartao: ::DominioPagamentos::Strategies::Taxas::CalcularTaxaDoCartao
+    pix: ::DominioPagamentos::Strategies::Taxas::CalcularTaxaDoPixStrategy,
+    cartao: ::DominioPagamentos::Strategies::Taxas::CalcularTaxaDoCartaoStrategy
   }.freeze
 
   # @return [BigDecimal]

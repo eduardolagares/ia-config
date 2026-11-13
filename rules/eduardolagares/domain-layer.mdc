@@ -1,5 +1,5 @@
 ---
-VERSION: "0.5.0"
+VERSION: "0.5.1"
 description: Domain layer routing — query (pedido de leitura ou valor calculado) vs use case (mutação) vs rule (pergunta Boolean) vs infrastructure vs adapters vs compatibility vs strategy vs facade vs scope
 alwaysApply: true
 ---
@@ -16,8 +16,8 @@ Escolha **uma** forma por responsabilidade — detalhes nas rules por camada. Um
 | I/O, gems, gateways ou parsers **só deste domínio** | `Ler…` | `app/domains/**/infrastructure/` | `infrastructure.mdc` |
 | Tradução **permanente** entre formato externo (API, webhook, arquivo, token/JSON na versão atual) e modelo do domínio — sem I/O, sem decisão | `Traduzir…` / `Serializar…` / `Desserializar…` | `app/domains/**/adapters/` | `adapters.mdc` |
 | Levar versão antiga de formato **próprio** (token, job, JSONB com `versao`) até a atual — **transitório** | `Compatibilizar…` | `app/domains/**/compatibility/` | `compatibility.mdc` |
-| Variantes intercambiáveis da mesma operação, escolhidas por chave de domínio (`forma_pagamento`, `tipo`) | `CalcularTaxaDoPix` (verbo + variante) | `app/domains/**/strategies/` | `strategy.mdc` |
-| Outro domínio precisa de ação, leitura ou pergunta deste domínio | `DominioX::Facade` (uma por domínio) | `app/domains/<domain>/facade.rb` | `facade.mdc` |
+| Variantes intercambiáveis da mesma operação, escolhidas por chave de domínio (`forma_pagamento`, `tipo`) | `CalcularTaxaDoPixStrategy` (verbo + variante + `Strategy`) | `app/domains/**/strategies/` | `strategy.mdc` |
+| Outro domínio precisa de ação, leitura ou pergunta deste domínio | `PedidosFacade` (conceito + `Facade`, uma por domínio) | `app/domains/<domain>/<conceito>_facade.rb` | `facade.mdc` |
 | Filtro one-liner, só no model | scope sem verbo de pedido | `scope` no model | `models.mdc` |
 
 - Controllers/jobs **chamam** use cases / queries — não embutem regras (`controllers.mdc`).
