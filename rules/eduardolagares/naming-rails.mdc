@@ -1,6 +1,6 @@
 ---
-VERSION: "3.2.1"
-description: Naming Rails — teste do nome (o nome diz o que faz/devolve); rule = pergunta Boolean (esta/tem/pode); query = pedido de leitura ou valor calculado (obter/calcular/…); use case = mutação
+VERSION: "3.4.0"
+description: Naming Rails — teste do nome (o nome diz o que faz/devolve); rule = pergunta Boolean afirmativa em PT; query = pedido de leitura ou valor calculado (obter/calcular/…); use case = mutação
 alwaysApply: true
 ---
 # Naming (Rails)
@@ -72,21 +72,21 @@ Forma correta (idioma, sufixo, verbo da tabela) **não basta**. O nome tem de di
 
 ### Ao nomear rule, query ou use case (obrigatório)
 
-Ao **escrever o nome**, escolha o verbo/auxiliar **só** na coluna Referências da camada. Não invente outra família. Sem acento. Ficheiro `snake_case` espelha a classe.
+Sem acento. Ficheiro `snake_case` espelha a classe. Comentário de classe = a frase do § Teste do nome; o identificador sai dessa frase.
 
-- **Rule:** a pergunta lê-se no nome (`…Esta…`, `…Tem…`, `…Possui…`, `…Pode…`). Não precisa começar pelo verbo.
-- **Query / use case:** o pedido ou o comando vem **no início** do identificador.
+- **Rule:** a pergunta lê-se no nome (não precisa começar pelo verbo). Critério e anti-padrões → `rule_objects.mdc`. **Sem** lista fechada de verbos.
+- **Query:** o pedido vem **no início**; use **só** um verbo da coluna Referências.
+- **Use case:** o comando vem **no início** (verbo de mutação).
 
-| Camada | O nome é | Referências (use uma destas famílias) | Exemplo |
-|--------|----------|----------------------------------------|---------|
-| **Rule** | uma **pergunta** | `esta`, `tem`, `possui`, `pode` | `ClienteEstaPortador`, `PedidoTemPagamento`, `IngressoPossuiCadeira`, `ClientePodeCancelar` |
+| Camada | O nome é | Referências | Exemplo |
+|--------|----------|-------------|---------|
+| **Rule** | uma **pergunta** Boolean afirmativa em PT | verbo da frase natural (aberto; ver `rule_objects.mdc`) | `ClienteEstaPortador`, `ClientePertenceAAutorizacaoDeCompra`, `BloqueioExigeDocumentacao` |
 | **Query** | um **pedido de leitura** ou **valor calculado** (sem mutar estado) | `obter`, `identificar`, `montar`, `capturar`, `contar`, `calcular` | `ObterPedidosRecentesQuery`, `IdentificarPortadorDoIngressoQuery`, `MontarResumoDoPedidoQuery`, `CapturarItensDoCarrinhoQuery`, `ContarIngressosVendidosQuery`, `CalcularTotalDoPedidoQuery`, `CalcularDiasDeRateioQuery` |
 | **Use case** | uma **ação que altera estado** de objetos | verbo de comando (`criar`, `atualizar`, `cancelar`, `enviar`, `aplicar`, …) | `CriarPedido`, `CancelarIngresso` |
 
 - **Rule:** `#result` devolve **só** `Boolean`. Sem `?` no identificador. Sem inglês `Is`/`May`/`Has`. Precisa devolver número, texto, data ou id → é query (`Calcular…Query`, `Obter…Query`, `Montar…Query`).
 - **Query:** read-only. Sempre sufixo `Query`. Não usar pergunta (`Quais…`, `Esta…`, `Pode…`). Não usar verbo de mutação (`Criar…Query`). O alvo nomeia **o que volta** (§ Teste do nome).
-- **Use case:** mutação / orquestração com efeito em objetos. Não nomear com `obter`/`contar`/`esta`/`pode` — isso é query ou rule (`query_objects.mdc`, `rule_objects.mdc`). Não altera estado → não é use case, mesmo que o verbo pareça comando (`MontarConfiguracao…` é query).
-- Comentário de classe = a frase do § Teste do nome; o identificador sai dessa frase, com o verbo da tabela acima.
+- **Use case:** mutação / orquestração com efeito em objetos. Não nomear como pergunta Boolean nem com `obter`/`contar` — isso é rule ou query (`rule_objects.mdc`, `query_objects.mdc`). Não altera estado → não é use case, mesmo que o verbo pareça comando (`MontarConfiguracao…` é query).
 - **Nunca** inglês `Is`/`May`/`Has`/`Get` no meio do nome se o domínio é PT.
 
 - **Nunca** `*Service`, `*Manager`, `*Handler`, `*Helper`, `*Util` como desculpa genérica — escolha a camada e o sufixo dela.

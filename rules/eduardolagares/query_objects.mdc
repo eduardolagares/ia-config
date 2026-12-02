@@ -1,12 +1,12 @@
 ---
-VERSION: "1.1.0"
+VERSION: "1.1.1"
 description: Query objects — nome = pedido de leitura (obter/identificar/montar/capturar/contar/calcular) + o que volta + Query; read-only; devolve relation, hash ou valor calculado
 alwaysApply: true
 ---
 # Query objects
 
 - Naming de métodos/variáveis → `naming-rails.mdc` (§ Teste do nome primeiro). Nome de classe = **pedido de leitura** + **o que volta** + sufixo `Query`.
-- **When:** non-trivial / reused AR composition (filters, joins, order, counts, small read-only aggregations as `Hash`) **ou** valor derivado do domínio sem mutar nada (número, data, texto, id, mensagem, objeto de valor). **Else:** one-liner filter → model scope; mutação de objetos → use case (`use_cases.mdc`); pergunta de sim/não (`esta`/`tem`/`possui`/`pode`) → rule object (`rule_objects.mdc`).
+- **When:** non-trivial / reused AR composition (filters, joins, order, counts, small read-only aggregations as `Hash`) **ou** valor derivado do domínio sem mutar nada (número, data, texto, id, mensagem, objeto de valor). **Else:** one-liner filter → model scope; mutação de objetos → use case (`use_cases.mdc`); pergunta de sim/não → rule object (`rule_objects.mdc`).
 - **Name (obrigatório):** ao escrever o identificador, use uma referência de pedido: **`obter`**, **`identificar`**, **`montar`**, **`capturar`**, **`contar`**, **`calcular`**. Sempre sufixo `Query`. Ex.: `ObterPedidosRecentesQuery`, `ContarIngressosVendidosQuery`, `CalcularTotalDoPedidoQuery`, `CalcularDiasDeRateioQuery` — **não** `PedidosRecentesQuery` (falta o pedido), **não** `QuaisPedidosRecentesQuery` (pergunta = rule), **não** `CriarPedidosQuery` (mutação = use case), **não** `ObterContextoDoPedidoQuery` (não diz o que volta). **NS:** `DominioX::Queries::Y::`. **Path:** `app/domains/<domain>/queries/**/name_query.rb` ↔ nested `Y::`.
 - **Doc:** class comment = a frase "devolve X …" em pt-BR; o identificador nomeia o **pedido** (verbo da tabela) + **X**.
 

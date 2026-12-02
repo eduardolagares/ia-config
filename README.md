@@ -1,5 +1,5 @@
 ---
-VERSION: "1.35.2"
+VERSION: "1.35.4"
 description: "README do baladapp-ia-config — visão geral, instalação, atualização e skills opcionais."
 ---
 
@@ -107,7 +107,7 @@ Regras `.mdc` copiadas para `rules/eduardolagares/` no destino. **Todas** usam *
 | `compatibility.mdc` | Compatibility de domínio — leva versões antigas de formatos próprios (`versao`) até a atual em `app/domains/**/compatibility/`; transitório. |
 | `strategy.mdc` | Strategy de domínio — variantes `…Strategy` da mesma operação com contrato idêntico em `app/domains/**/strategies/`; seleção por mapa + `fetch`. |
 | `facade.mdc` | Facade de domínio — `…Facade`, única porta de um domínio para os outros em `app/domains/<dominio>/<conceito>_facade.rb`; só delegação de uma linha. |
-| `naming-rails.mdc` | Naming Rails — teste do nome (o nome diz o que faz/devolve); rule = `esta`/`tem`/`possui`/`pode`; query = `obter`/`calcular`/… + `Query`; use case = mutação. |
+| `naming-rails.mdc` | Naming Rails — teste do nome (o nome diz o que faz/devolve); rule = pergunta Boolean afirmativa em PT; query = `obter`/`calcular`/… + `Query`; use case = mutação. |
 | `ruby.mdc` | Estilo Ruby — kwargs, fluxo de controle, sem meta desnecessária; naming → `naming-rails.mdc`. |
 | `clean_code_ruby.mdc` | Clean code Rails — time zones, erros, fronteiras AR. |
 | `controllers.mdc` | Controllers magros — Pundit, strong params, REST; integração/request obrigatória e limitada. |
@@ -115,7 +115,7 @@ Regras `.mdc` copiadas para `rules/eduardolagares/` no destino. **Todas** usam *
 | `migrations.mdc` | Migrations Rails — gerador, versão, reversibilidade, índices, FKs, naming de colunas. |
 | `models.mdc` | Models AR magros — validações, scopes, enums; orquestração fora. |
 | `query_objects.mdc` | Query objects — pedido de leitura ou valor calculado (`obter`/`identificar`/`montar`/`capturar`/`contar`/`calcular`) + `Query`; read-only. |
-| `rule_objects.mdc` | Rule objects — pergunta afirmativa (`esta`/`tem`/`possui`/`pode`), `#result` só Boolean, read-only. |
+| `rule_objects.mdc` | Rule objects — pergunta Boolean afirmativa em PT (sem allowlist de verbos), `#result` só Boolean, read-only. |
 | `use_cases.mdc` | Use cases — ação que muta objetos; `Dry::Monads::Result`; `#call` como roteiro linear. |
 | `views.mdc` | Views — ViewComponent, presenters, I18n, templates burros. |
 | `writting-tests-rails.mdc` | Testes Minitest — estrutura; integração/request obrigatória e limitada; força → `test-quality-rails`. |

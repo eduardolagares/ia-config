@@ -1,13 +1,13 @@
 ---
-VERSION: "1.0.0"
-description: Rule objects — nome = pergunta afirmativa (esta/tem/possui/pode), #result só Boolean, read-only
+VERSION: "1.2.0"
+description: Rule objects — nome = pergunta Boolean afirmativa em PT, #result só Boolean, read-only
 alwaysApply: true
 ---
 # Rule objects
 
-- Naming de métodos/variáveis → `naming-rails.mdc` (§ Teste do nome primeiro). Nome de classe = **pergunta de domínio em português**, afirmativa, **sem** `?` no identificador.
+- Naming de métodos/variáveis → `naming-rails.mdc` (§ Teste do nome primeiro).
 - **When:** uma **pergunta de sim/não** do domínio. Reused in use cases, auth hints, views. **Else:** precisa devolver número, texto, data ou id → query object (`Calcular…Query`, `Obter…Query`, `Montar…Query` — `query_objects.mdc`); mensagem ou rótulo para exibição → presenter (`views.mdc`); mutação de objetos → use case (`use_cases.mdc`).
-- **Name (obrigatório):** ao escrever o identificador, use uma referência de pergunta: **`esta`**, **`tem`**, **`possui`**, **`pode`**. Ex.: `ClienteEstaPortador`, `PedidoTemPagamento`, `IngressoPossuiCadeira`, `ClientePodeCancelar` — não `ClienteIsPortador`, não `ObterPortador`, não `VerificarPortador`, não `NaoExibirMedia` (negativa e soa como comando → `MediaEstaBloqueada`). **NS:** `DominioX::Rules::Y::`. **Path:** `app/domains/<domain>/rules/**/name.rb` ↔ nested `Y::`.
+- **Name:** classe = a pergunta em português, afirmativa, **sem** `?` no identificador. A frase natural ("O cliente pertence à autorização?") dita o verbo — **não** há lista fechada de palavras permitidas. Exemplos (ilustrativos): `ClienteEstaPortador`, `PedidoTemPagamento`, `IngressoPossuiCadeira`, `ClientePodeCancelar`, `ClientePertenceAAutorizacaoDeCompra`, `BloqueioExigeDocumentacao`. **NS:** `DominioX::Rules::Y::`. **Path:** `app/domains/<domain>/rules/**/name.rb` ↔ nested `Y::`.
 
 ## Invariants
 
@@ -21,7 +21,11 @@ alwaysApply: true
 
 ## Do not
 
-- Multiple unrelated questions in one class; returning anything other than Boolean; `self.call`; accepting `params`; writes or side effects; relative constant refs to other rules when cross-namespace; inglês `Is`/`May`/`Has` no nome quando o domínio é PT; nome na negativa (`Nao…`); nome sem pergunta (`CoberturaDeVinculo`, `FormaPagamentoId`, `MensagemBloqueio…`); `module` utilitário com vários métodos públicos em `rules/`; nome de **pedido** (`Obter…`, `Contar…`, `Calcular…`) — isso é query; nome de **comando** (`Criar…`, `Cancelar…`) — isso é use case.
+- Multiple unrelated questions in one class; returning anything other than Boolean; `self.call`; accepting `params`; writes or side effects; relative constant refs to other rules when cross-namespace
+- Inglês `Is`/`May`/`Has` no nome quando o domínio é PT; nome na negativa (`Nao…`); nome que não é pergunta (`CoberturaDeVinculo`, `FormaPagamentoId`, `MensagemBloqueio…`)
+- Comando / verificação (`Verificar…`, `Checar…`, `Validar…`) — soa como ação, não como pergunta
+- Pedido de leitura (`Obter…`, `Contar…`, `Calcular…`) — isso é query; comando de mutação (`Criar…`, `Cancelar…`) — isso é use case
+- `module` utilitário com vários métodos públicos em `rules/`
 
 ## Reference skeleton
 
