@@ -5,7 +5,7 @@ description: >-
   lacunas teste/diff; cruzamento diff↔spec TDD se existir; sem cobertura.
   Use com /code-review, "code-review", "revisar código", ou revisão de diff/PR.
 disable-model-invocation: true
-VERSION: "1.3.0"
+VERSION: "1.3.1"
 ---
 
 # code-review
@@ -79,7 +79,7 @@ VERSION: "1.3.0"
 ### Secções vazias
 
 - Blocos **1–5** sem conteúdo → imprimir exactamente `Nenhum.` nesse bloco.
-- Bloco **5:** com lacunas → bullets `5.M`; sem lacunas aplicáveis → `Nenhum.` ou stock aplicável; **teto:** ≤6 linhas `5.M`; agregar por módulo se preciso.
+- Bloco **5:** com lacunas → bullets `5.M`; sem lacunas aplicáveis → `Nenhum.` ou stock aplicável; agregar por módulo se preciso.
 
 ## Layout do relatório
 

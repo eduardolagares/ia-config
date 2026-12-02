@@ -1,5 +1,5 @@
 ---
-VERSION: "1.35.1"
+VERSION: "1.35.2"
 description: "README do baladapp-ia-config — visão geral, instalação, atualização e skills opcionais."
 ---
 
