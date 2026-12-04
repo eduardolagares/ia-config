@@ -1,5 +1,5 @@
 ---
-VERSION: "0.1.5"
+VERSION: "0.1.6"
 description: Use cases — Dry::Monads Result, #call como roteiro linear, sem dry-transaction
 alwaysApply: true
 ---
@@ -18,7 +18,7 @@ Quando orquestra (padrão em fluxos com vários passos):
 
 1. **Gates primeiro** — `return Failure(...)` / rule `.result` no topo; falha cedo.
 2. **Passos em sequência** — cada passo relevante é `yield` num método privado que devolve `Success` | `Failure`, **ou** chamada explícita a outro use case / infrastructure.
-3. **Side-effects opcionais por último** — `maybe_*` depois da mutação principal; só `Success`.
+3. **Side-effects opcionais por último** — depois da mutação principal; o método privado decide internamente se executa e **só** devolve `Success`.
 4. **Um `Success` / `Failure` final** — payload claro; sem misturar `nil` e record no mesmo caminho feliz.
 
 Forma esperada (fluxo com passos):
@@ -28,7 +28,7 @@ def call
   return Failure(:forbidden) unless ::DominioX::Rules::Y::Pode.result(...)
 
   registro = yield criar_registro
-  yield maybe_enviar_email(registro:)
+  yield enviar_email(registro:)
   Success(registro)
 end
 ```
@@ -37,13 +37,13 @@ end
 
 - Lógica de negócio longa, `where`/`find` compostos, parsing de gem, HTML/I18n
 - `if/else` aninhados ou `case` grandes — método privado que devolve `Result`
-- `yield` condicional (`yield x if cond`) — o passo decide internamente ou usa `maybe_*`
+- `yield` condicional (`yield x if cond`) — o passo decide internamente (sem `yield` condicional no `#call`)
 - Mais de ~10–12 linhas sem nomes de passo claros
 - Misturar “calcular + salvar + notificar + formatar” no mesmo bloco
 
 ### Privados do fluxo
 
-- Nome = efeito de domínio (`criar_pedido`, `aplicar_desconto`), não `step_1` / `process`
+- Nome = efeito de domínio (`criar_pedido`, `aplicar_desconto`), não `step_1` / `process` / `maybe_*`
 - Cada um: **uma** responsabilidade; devolve `Result` se o fluxo pode falhar ali
 - Detalhe longo fica no privado; `#call` lista a ordem (ou executa tudo se for curto)
 ## Invariants
@@ -52,7 +52,7 @@ end
 - `def self.call(...) = new(...).call`.
 - Input: kwargs or `Dry::Struct` — never `call({ only: "hash" })`.
 - Every `yield`-ed callee returns `Success` | `Failure`. No `yield x if condition`.
-- Branching work → private method returning Result. Side-effect skips → `maybe_*` methods (`naming-rails.mdc`); **only** `Success` (value or `nil`).
+- Branching work → private method returning Result. Side-effect opcional → método nomeado pelo efeito (`enviar_confirmacao`); decide no corpo se executa; **only** `Success` (value or `nil`). Sem prefixo `maybe_` (`naming-rails.mdc`).
 - `Failure(:meaningful_symbol)`. No `render`, HTTP status, or I18n in the use case.
 - Heavy reuse → delegate to another use case `.call`. Policy / domain gate → `::DominioX::Rules::Y::Z.result(...)` (or `#result`), no duplicated rule bodies.
 - Prefer records/objects from caller over raw ids when the caller can resolve them.
@@ -78,7 +78,7 @@ end
 
 ## Do not
 
-- Hash-as-input; conditional `yield`; `maybe_*` returning `Failure`; helpers returning non-`Result`; `< ApplicationUseCase`; file not under `…/use_cases/` mirroring NS; use case for trivial query; passing ids when objects are available at call site; presentation in use case; `#call` longo/confuso sem extrair (ver secção `#call`).
+- Hash-as-input; conditional `yield`; side-effect opcional returning `Failure`; prefixo `maybe_`; helpers returning non-`Result`; `< ApplicationUseCase`; file not under `…/use_cases/` mirroring NS; use case for trivial query; passing ids when objects are available at call site; presentation in use case; `#call` longo/confuso sem extrair (ver secção `#call`).
 
 ## Reference skeleton
 
@@ -100,7 +100,7 @@ module DominioPedidos
           return Failure(:sem_permissao) unless ::DominioPedidos::Rules::Pedidos::ClientePodePedir.result(cliente: @cliente, evento: @evento)
 
           pedido = yield criar_pedido
-          yield maybe_enviar_confirmacao(pedido:)
+          yield enviar_confirmacao(pedido:)
           Success(pedido)
         end
 
@@ -110,8 +110,8 @@ module DominioPedidos
           # persiste / orquestra; Success(pedido) ou Failure(:sym)
         end
 
-        def maybe_enviar_confirmacao(pedido:)
-          # side-effect opcional; sempre Success(...)
+        def enviar_confirmacao(pedido:)
+          # side-effect opcional; decide no corpo; sempre Success(...)
         end
       end
     end

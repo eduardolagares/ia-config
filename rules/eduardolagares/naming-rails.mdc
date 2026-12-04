@@ -1,5 +1,5 @@
 ---
-VERSION: "3.4.0"
+VERSION: "3.4.1"
 description: Naming Rails — teste do nome (o nome diz o que faz/devolve); rule = pergunta Boolean afirmativa em PT; query = pedido de leitura ou valor calculado (obter/calcular/…); use case = mutação
 alwaysApply: true
 ---
@@ -35,10 +35,10 @@ Forma correta (idioma, sufixo, verbo da tabela) **não basta**. O nome tem de di
 
 - Termo de domínio → português: `pedido`, `ingresso`, `socio`, `pagamento`, `evento`.
 - Termo de convenção Rails → inglês: `created_at`, `slug`, `token`, `user_agent`.
-- **Nunca** misturar idiomas num identificador. Ruim: `buscar_tickets`, `criado_at`. Bom: `buscar_ingressos`.
+- **Nunca** misturar idiomas num identificador. Ruim: `buscar_tickets`, `criado_at`, `maybe_aplicar_cupom`. Bom: `buscar_ingressos`, `aplicar_cupom`. Sem exceção para prefixos em inglês.
 - **Nunca** abreviar. Ruim: `qtd`, `desc`, `val`, `num`. Bom: `quantidade`, `descricao`, `valor`, `numero`.
 - **Nunca** acentos em identificadores. Bom: `descricao`, `usuario`, `numero`.
-- **Nunca** jargão técnico em inglês em identificador de domínio — traduza para o termo de negócio. Ruim: `span`, `gap`, `kwargs`, `skip`, `payload`, `mismatch`, `reconcile`, `config`, `label`. Bom: `vao`, `parametros`, `pular_`, `divergencia`, `reconciliar`, `configuracao`, `rotulo`. Exceção: quando espelha atributo, coluna ou API externa que já existe com esse nome.
+- **Nunca** jargão técnico em inglês em identificador de domínio — traduza para o termo de negócio. Ruim: `span`, `gap`, `kwargs`, `skip`, `payload`, `mismatch`, `reconcile`, `config`, `label`, `maybe_`. Bom: `vao`, `parametros`, `pular_`, `divergencia`, `reconciliar`, `configuracao`, `rotulo`. Exceção: quando espelha atributo, coluna ou API externa que já existe com esse nome.
 
 ## Ficheiros
 
@@ -110,7 +110,7 @@ Detalhe de migrations → `migrations.mdc`.
 - Bang `!` **só se:** existe par não-bang **ou** o método levanta erro em falha. Nunca decorativo.
 - **Nunca** `get_` / `set_`. Quando getter/setter explícito → `obter_` / `definir_`: `obter_token_externo`, `definir_status_inicial`.
 - Getter simples → só o nome do valor. Bom: `total`. Ruim: `get_total`, `obter_total`.
-- Passo opcional em use case → prefixo `maybe_`: `maybe_aplicar_cupom`. Passo obrigatório → sem prefixo (`use_cases.mdc`).
+- Passo opcional em use case → mesmo nome pelo efeito (`aplicar_cupom`, `enviar_confirmacao`); **nunca** prefixo em inglês (`maybe_`). A opcionalidade fica no corpo do método (`use_cases.mdc`).
 - Helper privado → nomeado pelo efeito. Bom: `normalizar_cpf`. Ruim: `before_save_callback`, `process_data`, `handle_stuff`, `do_work`.
 - Nome descreve o **efeito de domínio**, não o passo técnico: `aplicar_desconto`, não `run_step_2` / `execute_logic`. Ruim: `validar_kwargs_cartao`. Bom: `exigir_dados_do_cartao`.
 - **Não extraia** método privado se o único nome que cabe é mais vago que o código que ele esconde — deixe inline.
