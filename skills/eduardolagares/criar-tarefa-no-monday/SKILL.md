@@ -10,7 +10,7 @@ description: >-
   Converte qualquer gráfico Mermaid em PNG antes de adicionar ao documento.
   Use com /criar-tarefa-no-monday.
 disable-model-invocation: true
-VERSION: "1.12.2"
+VERSION: "1.12.3"
 ---
 
 # criar-tarefa-no-monday
@@ -210,7 +210,9 @@ No `read_docs` seguinte, cada um desses separadores tem de ser um bloco de texto
 **Proibido montar a URL do diagrama à mão.** O único caminho é o script da skill, que lê os blocos do próprio `.md`, baixa o PNG e **verifica os bytes**:
 
 ```bash
-python3 ~/.cursor/skills/eduardolagares/criar-tarefa-no-monday/render_diagramas.py \
+# Cursor: ~/.cursor/skills/eduardolagares/criar-tarefa-no-monday/render_diagramas.py
+# Claude: ~/.claude/skills/criar-tarefa-no-monday/render_diagramas.py
+python3 <pasta-desta-skill>/render_diagramas.py \
   docs/tarefas/<arquivo>.md /tmp/diagramas
 ```
 

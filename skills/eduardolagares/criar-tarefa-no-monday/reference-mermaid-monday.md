@@ -5,7 +5,9 @@
 ## Renderizar: só pelo script
 
 ```bash
-python3 ~/.cursor/skills/eduardolagares/criar-tarefa-no-monday/render_diagramas.py \
+# Cursor: ~/.cursor/skills/eduardolagares/criar-tarefa-no-monday/render_diagramas.py
+# Claude: ~/.claude/skills/criar-tarefa-no-monday/render_diagramas.py
+python3 <pasta-desta-skill>/render_diagramas.py \
   docs/tarefas/<arquivo>.md /tmp/diagramas
 ```
 

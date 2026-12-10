@@ -69,28 +69,24 @@ echo "=== ia-config — instalador ==="
 echo "Fonte: ${REPO_URL} (${REPO_BRANCH})"
 echo
 
-echo "Onde instalar rules/skills eduardolagares?"
-echo "  1) Global — ~/.cursor"
-echo "  2) Projeto — <projeto>/.cursor"
-echo "  3) Global — ~/.agents"
-echo "  4) Projeto — <projeto>/.agents"
+echo "Escopo da instalação:"
+echo "  1) Global (~)"
+echo "  2) Projeto (<raiz-do-projeto>)"
 echo
-DEST_MODE="cursor_global"
-read_tty -r -p "Escolha 1–4 [1]: " in_dest || true
-in_dest="${in_dest:-1}"
-case "$in_dest" in
-  1) DEST_MODE="cursor_global" ;;
-  2) DEST_MODE="cursor_project" ;;
-  3) DEST_MODE="agents_global" ;;
-  4) DEST_MODE="agents_project" ;;
+SCOPE="global"
+read_tty -r -p "Escolha 1–2 [1]: " in_scope || true
+in_scope="${in_scope:-1}"
+case "$in_scope" in
+  1) SCOPE="global" ;;
+  2) SCOPE="project" ;;
   *)
     echo "Opção inválida." >&2
     exit 1
     ;;
 esac
 
-PROJ=""
-if [[ "$DEST_MODE" == "cursor_project" || "$DEST_MODE" == "agents_project" ]]; then
+BASE_DIR="$HOME"
+if [[ "$SCOPE" == "project" ]]; then
   while true; do
     read_tty -r -p "Caminho absoluto da raiz do projeto: " PROJ_RAW || true
     PROJ_RAW="${PROJ_RAW/#\~/$HOME}"
@@ -102,33 +98,22 @@ if [[ "$DEST_MODE" == "cursor_project" || "$DEST_MODE" == "agents_project" ]]; t
       echo "Pasta inexistente: $PROJ_RAW"
       continue
     fi
-    PROJ="$(cd "$PROJ_RAW" && pwd)"
+    BASE_DIR="$(cd "$PROJ_RAW" && pwd)"
     break
   done
 fi
 
 echo
+echo "Quais destinos instalar? (pode escolher mais de um)"
 INST_CURSOR=false
+INST_CLAUDE=false
 INST_AGENTS=false
 
-if [[ "$DEST_MODE" == "agents_global" || "$DEST_MODE" == "agents_project" ]]; then
-  INST_AGENTS=true
-  echo "Destino .agents — sync eduardolagares activado."
-else
-  prompt_yn "Instalar no Cursor?" "y" && INST_CURSOR=true
-  if [[ "$DEST_MODE" == "cursor_project" ]]; then
-    prompt_yn "Instalar também em <projeto>/.agents?" "n" && INST_AGENTS=true
-  else
-    prompt_yn "Instalar também em ~/.agents?" "n" && INST_AGENTS=true
-  fi
-  if [[ "$DEST_MODE" == "cursor_project" && "$INST_AGENTS" == true ]]; then
-    export AGENTS_HOME="${PROJ}/.agents"
-  elif [[ "$INST_AGENTS" == true ]]; then
-    export AGENTS_HOME="${HOME}/.agents"
-  fi
-fi
+prompt_yn "  Instalar no Cursor (${BASE_DIR}/.cursor)?" "y" && INST_CURSOR=true
+prompt_yn "  Instalar no Claude Code (${BASE_DIR}/.claude)?" "y" && INST_CLAUDE=true
+prompt_yn "  Instalar em .agents (${BASE_DIR}/.agents)?" "n" && INST_AGENTS=true
 
-if [[ "$INST_CURSOR" != true && "$INST_AGENTS" != true ]]; then
+if [[ "$INST_CURSOR" != true && "$INST_CLAUDE" != true && "$INST_AGENTS" != true ]]; then
   echo "Nenhum destino seleccionado. A sair." >&2
   exit 1
 fi
@@ -148,21 +133,9 @@ echo "A clonar (shallow) para pasta temporária..."
 git clone --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$CLONE_DIR"
 
 export INSTALL_IA_SOURCE_ROOT="$CLONE_DIR"
-
-case "$DEST_MODE" in
-  cursor_global)
-    [[ "$INST_CURSOR" == true ]] && export CURSOR_HOME="${HOME}/.cursor"
-    ;;
-  cursor_project)
-    [[ "$INST_CURSOR" == true ]] && export CURSOR_HOME="${PROJ}/.cursor"
-    ;;
-  agents_global)
-    export AGENTS_HOME="${HOME}/.agents"
-    ;;
-  agents_project)
-    export AGENTS_HOME="${PROJ}/.agents"
-    ;;
-esac
+[[ "$INST_CURSOR" == true ]] && export CURSOR_HOME="${BASE_DIR}/.cursor"
+[[ "$INST_CLAUDE" == true ]] && export CLAUDE_HOME="${BASE_DIR}/.claude"
+[[ "$INST_AGENTS" == true ]] && export AGENTS_HOME="${BASE_DIR}/.agents"
 
 run_agent() {
   local name="$1"
@@ -177,6 +150,7 @@ run_agent() {
 }
 
 [[ "$INST_CURSOR" == true ]] && run_agent "Cursor" "cursor.sh"
+[[ "$INST_CLAUDE" == true ]] && run_agent "Claude Code" "claude.sh"
 [[ "$INST_AGENTS" == true ]] && run_agent "Agents (.agents)" "agents.sh"
 
 echo

@@ -66,28 +66,24 @@ echo "=== ia-config — upgrade ==="
 echo "Fonte: ${REPO_URL} (${REPO_BRANCH})"
 echo
 
-echo "Onde actualizar rules/skills eduardolagares?"
-echo "  1) Global — ~/.cursor"
-echo "  2) Projeto — <projeto>/.cursor"
-echo "  3) Global — ~/.agents"
-echo "  4) Projeto — <projeto>/.agents"
+echo "Escopo do upgrade:"
+echo "  1) Global (~)"
+echo "  2) Projeto (<raiz-do-projeto>)"
 echo
-DEST_MODE="cursor_global"
-read_tty -r -p "Escolha 1–4 [1]: " in_dest || true
-in_dest="${in_dest:-1}"
-case "$in_dest" in
-  1) DEST_MODE="cursor_global" ;;
-  2) DEST_MODE="cursor_project" ;;
-  3) DEST_MODE="agents_global" ;;
-  4) DEST_MODE="agents_project" ;;
+SCOPE="global"
+read_tty -r -p "Escolha 1–2 [1]: " in_scope || true
+in_scope="${in_scope:-1}"
+case "$in_scope" in
+  1) SCOPE="global" ;;
+  2) SCOPE="project" ;;
   *)
     echo "Opção inválida." >&2
     exit 1
     ;;
 esac
 
-PROJ=""
-if [[ "$DEST_MODE" == "cursor_project" || "$DEST_MODE" == "agents_project" ]]; then
+BASE_DIR="$HOME"
+if [[ "$SCOPE" == "project" ]]; then
   while true; do
     read_tty -r -p "Caminho absoluto da raiz do projeto: " PROJ_RAW || true
     PROJ_RAW="${PROJ_RAW/#\~/$HOME}"
@@ -99,32 +95,22 @@ if [[ "$DEST_MODE" == "cursor_project" || "$DEST_MODE" == "agents_project" ]]; t
       echo "Pasta inexistente: $PROJ_RAW"
       continue
     fi
-    PROJ="$(cd "$PROJ_RAW" && pwd)"
+    BASE_DIR="$(cd "$PROJ_RAW" && pwd)"
     break
   done
 fi
 
 echo
+echo "Quais destinos actualizar? (pode escolher mais de um)"
 UP_CURSOR=false
+UP_CLAUDE=false
 UP_AGENTS=false
 
-if [[ "$DEST_MODE" == "agents_global" || "$DEST_MODE" == "agents_project" ]]; then
-  UP_AGENTS=true
-else
-  prompt_yn "Actualizar Cursor?" "y" && UP_CURSOR=true
-  if [[ "$DEST_MODE" == "cursor_project" ]]; then
-    prompt_yn "Actualizar também <projeto>/.agents?" "n" && UP_AGENTS=true
-  else
-    prompt_yn "Actualizar também ~/.agents?" "n" && UP_AGENTS=true
-  fi
-  if [[ "$DEST_MODE" == "cursor_project" && "$UP_AGENTS" == true ]]; then
-    export AGENTS_HOME="${PROJ}/.agents"
-  elif [[ "$UP_AGENTS" == true ]]; then
-    export AGENTS_HOME="${HOME}/.agents"
-  fi
-fi
+prompt_yn "  Actualizar Cursor (${BASE_DIR}/.cursor)?" "y" && UP_CURSOR=true
+prompt_yn "  Actualizar Claude Code (${BASE_DIR}/.claude)?" "y" && UP_CLAUDE=true
+prompt_yn "  Actualizar .agents (${BASE_DIR}/.agents)?" "n" && UP_AGENTS=true
 
-if [[ "$UP_CURSOR" != true && "$UP_AGENTS" != true ]]; then
+if [[ "$UP_CURSOR" != true && "$UP_CLAUDE" != true && "$UP_AGENTS" != true ]]; then
   echo "Nenhum destino seleccionado. A sair." >&2
   exit 1
 fi
@@ -144,21 +130,9 @@ echo "A clonar (shallow) para pasta temporária..."
 git clone --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$CLONE_DIR"
 
 export INSTALL_IA_SOURCE_ROOT="$CLONE_DIR"
-
-case "$DEST_MODE" in
-  cursor_global)
-    [[ "$UP_CURSOR" == true ]] && export CURSOR_HOME="${HOME}/.cursor"
-    ;;
-  cursor_project)
-    [[ "$UP_CURSOR" == true ]] && export CURSOR_HOME="${PROJ}/.cursor"
-    ;;
-  agents_global)
-    export AGENTS_HOME="${HOME}/.agents"
-    ;;
-  agents_project)
-    export AGENTS_HOME="${PROJ}/.agents"
-    ;;
-esac
+[[ "$UP_CURSOR" == true ]] && export CURSOR_HOME="${BASE_DIR}/.cursor"
+[[ "$UP_CLAUDE" == true ]] && export CLAUDE_HOME="${BASE_DIR}/.claude"
+[[ "$UP_AGENTS" == true ]] && export AGENTS_HOME="${BASE_DIR}/.agents"
 
 run_block() {
   local title="$1"
@@ -173,6 +147,14 @@ if [[ "$UP_CURSOR" == true ]]; then
     run_block "Cursor" bash "$CLONE_DIR/install/cursor.sh" "${EXTRA_ARGS[@]}"
   else
     run_block "Cursor" bash "$CLONE_DIR/install/cursor.sh"
+  fi
+fi
+
+if [[ "$UP_CLAUDE" == true ]]; then
+  if ((${#EXTRA_ARGS[@]})); then
+    run_block "Claude Code" bash "$CLONE_DIR/install/claude.sh" "${EXTRA_ARGS[@]}"
+  else
+    run_block "Claude Code" bash "$CLONE_DIR/install/claude.sh"
   fi
 fi
 

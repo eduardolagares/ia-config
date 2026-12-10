@@ -6,12 +6,12 @@ description: >-
   do projeto. Use com /refatorar-codigo, "refatorar diff", "refatorar código"
   ou pedidos de limpeza/encurtamento do código alterado.
 disable-model-invocation: true
-VERSION: "1.1.0"
+VERSION: "1.1.1"
 ---
 
 # refatorar-codigo
 
-**Pacote:** `skills/eduardolagares/refatorar-codigo/` — instalada pelo `install/` em `{destino}/skills/eduardolagares/refatorar-codigo/` (Cursor ou `~/.agents`).
+**Pacote:** `skills/eduardolagares/refatorar-codigo/` — instalada pelo `install/` em `{destino}/skills/eduardolagares/refatorar-codigo/` (Cursor / `.agents`) ou `{destino}/skills/refatorar-codigo/` (Claude Code).
 
 ## Papel
 
@@ -27,7 +27,7 @@ Seu objetivo é analisar as alterações feitas no branch atual em relação à 
 
 Se nenhuma fonte tiver alterações → parar e pedir paths ou confirmar branch/base.
 
-Ler `rules/eduardolagares/**` (instaladas em `~/.cursor/rules/eduardolagares/`), `.cursor/rules/`, `AGENTS.md` e convenções observáveis no código antes de refatorar.
+Ler `rules/eduardolagares/**` (instaladas em `~/.cursor/rules/eduardolagares/` ou `~/.claude/rules/eduardolagares/`), `.cursor/rules/`, `.claude/rules/`, `CLAUDE.md`, `AGENTS.md` e convenções observáveis no código antes de refatorar.
 
 ## Diretrizes de qualidade (obrigatórias)
 

@@ -1,5 +1,5 @@
 ---
-VERSION: "1.35.4"
+VERSION: "1.36.0"
 description: "README do baladapp-ia-config — visão geral, instalação, atualização e skills opcionais."
 ---
 
@@ -19,10 +19,10 @@ curl -fsSL https://raw.githubusercontent.com/eduardolagares/ia-config/main/insta
 
 O script **clona** [eduardolagares/ia-config](https://github.com/eduardolagares/ia-config) em **`main`** para uma pasta temporária e pergunta:
 
-1. **Destino** — `~/.cursor` ou `~/.agents` (global ou por projeto)
-2. **Extras** — no modo Cursor, pode marcar sync adicional para `.agents`
+1. **Escopo** — Global (`~`) ou Projeto (`<raiz-do-projeto>`)
+2. **Destinos** (pode marcar mais de um) — **Cursor** (`.cursor`), **Claude Code** (`.claude`) e/ou **`.agents`**
 
-Suportados pelo instalador: **Cursor** e **`.agents`** apenas.
+Suportados pelo instalador: **Cursor**, **Claude Code** e **`.agents`**.
 
 Tudo vive em **`rules/eduardolagares/`** e **`skills/eduardolagares/`** no repo e nos destinos instalados.
 
@@ -52,18 +52,20 @@ Alternativa: rodar de novo o `curl` de [Instalação](#instalação) se você qu
 
 No **upgrade** (e na instalação), o instalador **apaga** `{rules,skills}/eduardolagares/` no destino e cola de novo a partir do repo — ficheiros removidos no `main` deixam de existir no destino. Também remove artefactos legados de layouts antigos.
 
-Scripts: `install/install.sh`, `install/upgrade.sh`, `install/cursor.sh`, `install/agents.sh`, `install/lib/`.
+Scripts: `install/install.sh`, `install/upgrade.sh`, `install/cursor.sh`, `install/claude.sh`, `install/agents.sh`, `install/lib/`.
 
 ### Destinos após instalação
 
 | Escolha | Rules | Skills |
 |---------|-------|--------|
-| Cursor global | `~/.cursor/rules/eduardolagares/` | `~/.cursor/skills/eduardolagares/` |
-| Cursor projeto | `<proj>/.cursor/rules/eduardolagares/` | `<proj>/.cursor/skills/eduardolagares/` |
-| `.agents` global | `~/.agents/rules/eduardolagares/` | `~/.agents/skills/eduardolagares/` |
-| `.agents` projeto | `<proj>/.agents/rules/eduardolagares/` | `<proj>/.agents/skills/eduardolagares/` |
+| Cursor global | `~/.cursor/rules/eduardolagares/*.mdc` | `~/.cursor/skills/eduardolagares/` |
+| Cursor projeto | `<proj>/.cursor/rules/eduardolagares/*.mdc` | `<proj>/.cursor/skills/eduardolagares/` |
+| Claude global | `~/.claude/rules/eduardolagares/*.md` | `~/.claude/skills/<skill>/` |
+| Claude projeto | `<proj>/.claude/rules/eduardolagares/*.md` | `<proj>/.claude/skills/<skill>/` |
+| `.agents` global | `~/.agents/rules/eduardolagares/*.mdc` | `~/.agents/skills/eduardolagares/` |
+| `.agents` projeto | `<proj>/.agents/rules/eduardolagares/*.mdc` | `<proj>/.agents/skills/eduardolagares/` |
 
-Karpathy: `rules/eduardolagares/karpathy-guidelines.mdc` (gerado no install, não versionado no Git).
+Karpathy: `rules/eduardolagares/karpathy-guidelines.mdc` (Cursor/`.agents`) ou `rules/eduardolagares/karpathy-guidelines.md` (Claude Code) — gerado no install, não versionado no Git.
 
 ---
 

@@ -276,3 +276,171 @@ ia_config_sync_agents_home() {
   ia_config_sync_rules_mdc_tree "$repo" "$agents_home/rules" "$dry"
   ia_config_sync_eduardolagares_skills "$repo" "$agents_home/skills" "$dry"
 }
+
+ia_config_sync_rules_md_tree() {
+  local repo="$1" dest_rules="$2" dry="$3"
+  local src_ns="$repo/rules/$IA_NAMESPACE"
+  local dest_ns="$dest_rules/$IA_NAMESPACE"
+  local converter="$repo/install/lib/convert_ia_config.py"
+  echo "Rules (.md) → $dest_ns/"
+  if [[ ! -d "$src_ns" ]]; then
+    echo "AVISO: pasta inexistente no repo: $src_ns" >&2
+    return 0
+  fi
+  if [[ "$dry" == true ]]; then
+    echo "[dry-run] rm -rf $dest_ns && mkdir -p $dest_ns && converter .mdc → .md"
+    ia_config_each_rule_mdc "$repo" | while IFS= read -r -d '' f; do
+      local rel="${f#"$src_ns/"}"
+      local rel_md="${rel%.mdc}.md"
+      echo "[dry-run] convert $f → $dest_ns/$rel_md"
+    done
+    return 0
+  fi
+  mkdir -p "$dest_rules"
+  rm -rf "$dest_ns"
+  local f rel rel_md dest_dir
+  while IFS= read -r -d '' f; do
+    rel="${f#"$src_ns/"}"
+    rel_md="${rel%.mdc}.md"
+    dest_dir="$dest_ns/$(dirname "$rel_md")"
+    mkdir -p "$dest_dir"
+    python3 "$converter" rule-mdc-to-md "$f" "$dest_ns/$rel_md"
+    echo "  rules/$IA_NAMESPACE/$rel_md"
+  done < <(ia_config_each_rule_mdc "$repo")
+}
+
+ia_config_sync_claude_skills() {
+  local repo="$1" dest_skills="$2" dry="$3"
+  local src="$repo/skills/$IA_NAMESPACE"
+  echo "Skills (Claude) → $dest_skills/<skill>/"
+  if [[ ! -d "$src" ]]; then
+    echo "AVISO: pasta inexistente no repo: $src" >&2
+    return 0
+  fi
+
+  local name
+  for name in "${IA_CONFIG_OBSOLETE_SKILLS[@]}"; do
+    if [[ -e "$dest_skills/$name" || -L "$dest_skills/$name" ]]; then
+      if [[ "$dry" == true ]]; then
+        echo "[dry-run] rm -rf $dest_skills/$name"
+      else
+        rm -rf "$dest_skills/$name"
+        echo "  (legado removido) $dest_skills/$name"
+      fi
+    fi
+  done
+
+  if [[ "$dry" != true ]]; then
+    mkdir -p "$dest_skills"
+  fi
+
+  shopt -s nullglob
+  local skill_dir skill_name
+  for skill_dir in "$src"/*/; do
+    skill_name="$(basename "$skill_dir")"
+    if [[ "$dry" == true ]]; then
+      echo "[dry-run] rm -rf $dest_skills/$skill_name && cp -R $skill_dir → $dest_skills/$skill_name"
+    else
+      rm -rf "$dest_skills/$skill_name"
+      cp -R "${skill_dir%/}" "$dest_skills/$skill_name"
+      echo "  skills/$skill_name/"
+    fi
+  done
+  shopt -u nullglob
+}
+
+ia_config_write_claude_manifest() {
+  local repo="$1" claude_home="$2" out="$3"
+  local f skill_dir skill_name
+  : >"$out"
+
+  if [[ -d "$claude_home/rules/$IA_NAMESPACE" ]]; then
+    while IFS= read -r -d '' f; do
+      printf '%s\t%s\n' "$(ia_config_file_digest "$f")" "$f"
+    done < <(find "$claude_home/rules/$IA_NAMESPACE" -type f -print0 | sort -z) >>"$out"
+  fi
+
+  shopt -s nullglob
+  for skill_dir in "$repo/skills/$IA_NAMESPACE"/*/; do
+    skill_name="$(basename "$skill_dir")"
+    [[ -d "$claude_home/skills/$skill_name" ]] || continue
+    while IFS= read -r -d '' f; do
+      printf '%s\t%s\n' "$(ia_config_file_digest "$f")" "$f"
+    done < <(find "$claude_home/skills/$skill_name" -type f -print0 | sort -z) >>"$out"
+  done
+  shopt -u nullglob
+}
+
+ia_config_print_claude_changes() {
+  local repo="$1" before_manifest="$2" claude_home="$3"
+  local after_manifest home_prefix
+  after_manifest="$(mktemp)"
+  ia_config_write_claude_manifest "$repo" "$claude_home" "$after_manifest"
+  home_prefix="${claude_home%/}/"
+
+  echo
+  echo "Ficheiros alterados ou adicionados:"
+  awk -F'\t' -v before_file="$before_manifest" -v home_prefix="$home_prefix" '
+    FILENAME == before_file { before[$2] = $1; next }
+    {
+      path = $2
+      display = path
+      if (index(path, home_prefix) == 1) {
+        display = substr(path, length(home_prefix) + 1)
+      }
+      if (!(path in before)) {
+        print "  + " display
+        added++
+      } else if (before[path] != $1) {
+        print "  ~ " display
+        changed++
+      } else {
+        same++
+      }
+      delete before[path]
+    }
+    END {
+      for (path in before) {
+        display = path
+        if (index(path, home_prefix) == 1) {
+          display = substr(path, length(home_prefix) + 1)
+        }
+        print "  - " display
+        removed++
+      }
+      if (!added && !changed && !removed) {
+        print "  (nenhum — tudo igual ao que já estava)"
+      }
+      printf "  (%d adicionados, %d alterados, %d removidos, %d inalterados)\n", added + 0, changed + 0, removed + 0, same + 0
+    }
+  ' "$before_manifest" "$after_manifest"
+
+  rm -f "$after_manifest"
+}
+
+ia_config_print_claude_summary() {
+  local dest_rules="$1" dest_skills="$2"
+  local rules_ns="$dest_rules/$IA_NAMESPACE"
+
+  echo
+  echo "Resumo do sync Claude ($IA_NAMESPACE):"
+  if [[ -d "$rules_ns" ]]; then
+    local n
+    n="$(find "$rules_ns" -name '*.md' | wc -l | tr -d ' ')"
+    echo "  Rules: ${n} ficheiros .md em rules/$IA_NAMESPACE/"
+    [[ -f "$rules_ns/karpathy-guidelines.md" ]] || echo "    AVISO: karpathy-guidelines.md ausente (correr install de novo)"
+  fi
+  if [[ -d "$dest_skills/revisar-tarefa" ]]; then
+    echo "  Skill revisar-tarefa: instalada (/revisar-tarefa)"
+  fi
+  if [[ -d "$dest_skills/refatorar-codigo" ]]; then
+    echo "  Skill refatorar-codigo: instalada (/refatorar-codigo)"
+  fi
+}
+
+ia_config_sync_claude_home() {
+  local repo="$1" claude_home="$2" dry="$3"
+  echo "Claude: sync $IA_NAMESPACE em $claude_home/"
+  ia_config_sync_rules_md_tree "$repo" "$claude_home/rules" "$dry"
+  ia_config_sync_claude_skills "$repo" "$claude_home/skills" "$dry"
+}

@@ -5,7 +5,7 @@ description: >-
   lacunas teste/diff; cruzamento diff↔spec TDD se existir; sem cobertura.
   Use com /code-review, "code-review", "revisar código", ou revisão de diff/PR.
 disable-model-invocation: true
-VERSION: "1.3.1"
+VERSION: "1.3.2"
 ---
 
 # code-review
@@ -27,8 +27,8 @@ VERSION: "1.3.1"
 ## Fontes (ordem fixa)
 
 1. Diff ou paths indicados pelo utilizador.
-2. **`rules/eduardolagares/**/*.mdc`** — **obrigatório** ler e aplicar **todas** as rules deste conjunto; violação → item em **3 - Padrão de código** com path da rule citado (sem reescrever o conteúdo das rules na skill).
-3. `.cursor/rules/`, `AGENTS.md`, constituição se existir (complementar; não substituir `rules/eduardolagares`).
+2. **`rules/eduardolagares/**/*.mdc`** (ou `.md` em `~/.claude/rules/eduardolagares/`) — **obrigatório** ler e aplicar **todas** as rules deste conjunto; violação → item em **3 - Padrão de código** com path da rule citado (sem reescrever o conteúdo das rules na skill).
+3. `.cursor/rules/`, `.claude/rules/`, `CLAUDE.md`, `AGENTS.md`, constituição se existir (complementar; não substituir `rules/eduardolagares`).
 4. Convenções observáveis no código.
 
 - **Âmbito:** validar regras só em **código novo ou alterado no diff**; não exigir retrofit de legado não tocado. Excluir do âmbito de revisão (blocos **1–5** e cruzamento Spec TDD) qualquer path sob `.local_ci_metadata/` e qualquer path coberto pelo `.gitignore` do repo que **não** está versionado. **Antes de exigir ficheiro “em falta” no MR:** ler o `.gitignore` daquele repo. Path ignorado e não rastreado **não é achado** — não exigir `schema:dump` + commit só porque o diff inclui uma migration.

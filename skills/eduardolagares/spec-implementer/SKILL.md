@@ -9,7 +9,7 @@ description: >-
   genuinamente crítico, salva plano e decisões em docs/specs/, e nunca reporta
   pronto sem os testes passando.
 disable-model-invocation: true
-VERSION: "1.2.0"
+VERSION: "1.2.1"
 ---
 
 # Spec Implementer
@@ -22,8 +22,8 @@ implementação, só o fluxo doc → plano → código → teste → relatório.
 
 ## 0. Rules são lei — carregar antes de implementar
 
-Rules do **agente** (ex.: `~/.cursor/rules/`, `~/.agents/rules/`) e do **projeto**
-(ex.: `.cursor/rules/`, `AGENTS.md`, conventions no repo) são **lei**, não
+Rules do **agente** (ex.: `~/.cursor/rules/`, `~/.claude/rules/`, `~/.agents/rules/`) e do **projeto**
+(ex.: `.cursor/rules/`, `.claude/rules/`, `CLAUDE.md`, `AGENTS.md`, conventions no repo) são **lei**, não
 sugestão. **Antes** de criar o spec e de escrever código:
 
 1. Localize e **leia** as rules aplicáveis (globais do agente + específicas do

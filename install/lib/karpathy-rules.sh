@@ -50,3 +50,39 @@ install_karpathy_guidelines_in_repo() {
   local dry_run="$2"
   install_karpathy_guidelines "$repo_root/rules/eduardolagares/karpathy-guidelines.mdc" "$dry_run"
 }
+
+install_karpathy_guidelines_md() {
+  local dest_md="$1"
+  local dry_run="$2"
+  local url="${KARPATHY_GUIDELINES_URL:-$KARPATHY_GUIDELINES_URL_DEFAULT}"
+  local tmp
+
+  echo "Karpathy guidelines (.md) → ${dest_md}"
+
+  if [[ "$dry_run" == true ]]; then
+    echo "[dry-run] Baixaria $url → converteria com python3 → $dest_md"
+    return 0
+  fi
+
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "Erro: curl é necessário para baixar o SKILL.md do Karpathy no upstream." >&2
+    return 1
+  fi
+
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "Erro: python3 é necessário para converter o SKILL.md do Karpathy em .md." >&2
+    return 1
+  fi
+
+  tmp="$(mktemp "${TMPDIR:-/tmp}/karpathy-skill.XXXXXX")"
+  # shellcheck disable=SC2064
+  trap "rm -f \"$tmp\"" EXIT
+
+  mkdir -p "$(dirname "$dest_md")"
+  curl -fsSL -o "$tmp" "$url"
+  python3 "$_KARPATHY_RULES_DIR/convert_ia_config.py" karpathy-skill-to-md "$tmp" "$dest_md"
+  trap - EXIT
+  rm -f "$tmp"
+
+  echo "  OK (.claude/rules/; fonte: $url)"
+}

@@ -66,15 +66,43 @@ def karpathy_skill_to_mdc(src: Path, dst: Path) -> None:
     )
 
 
+def rule_mdc_to_md(src: Path, dst: Path) -> None:
+    """Converte rule .mdc (Cursor) para .md puro (Claude Code .claude/rules/)."""
+    raw = src.read_text(encoding="utf-8")
+    _, body = split_frontmatter(raw)
+    body = body.lstrip("\n")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(body, encoding="utf-8")
+
+
+def karpathy_skill_to_md(src: Path, dst: Path) -> None:
+    """Converte Karpathy SKILL.md upstream para .md puro (Claude Code .claude/rules/)."""
+    raw = src.read_text(encoding="utf-8")
+    _, body = split_frontmatter(raw)
+    body = body.lstrip("\n")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(body, encoding="utf-8")
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
     p_k = sub.add_parser("karpathy-skill-to-mdc")
     p_k.add_argument("src", type=Path)
     p_k.add_argument("dst", type=Path)
+    p_km = sub.add_parser("karpathy-skill-to-md")
+    p_km.add_argument("src", type=Path)
+    p_km.add_argument("dst", type=Path)
+    p_r = sub.add_parser("rule-mdc-to-md")
+    p_r.add_argument("src", type=Path)
+    p_r.add_argument("dst", type=Path)
     args = p.parse_args()
     if args.cmd == "karpathy-skill-to-mdc":
         karpathy_skill_to_mdc(args.src, args.dst)
+    elif args.cmd == "karpathy-skill-to-md":
+        karpathy_skill_to_md(args.src, args.dst)
+    elif args.cmd == "rule-mdc-to-md":
+        rule_mdc_to_md(args.src, args.dst)
     return 0
 
 
