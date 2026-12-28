@@ -7,10 +7,9 @@ description: >-
   Impactados são obrigatórios; os projetos são os slugs da seção Impactos do
   documento. A subtarefa Escrever fica com o usuário atual do Monday, não com
   um nome fixo. Entrevista só parâmetros do Monday — não redige o documento.
-  Converte qualquer gráfico Mermaid em PNG antes de adicionar ao documento.
   Use com /criar-tarefa-no-monday.
 disable-model-invocation: true
-VERSION: "1.12.3"
+VERSION: "1.18.0"
 ---
 
 # criar-tarefa-no-monday
@@ -19,9 +18,9 @@ Publica no Monday uma tarefa já especificada: item no quadro, documento na colu
 
 ## Gate de execução (ler primeiro)
 
-**Duas fases:** (1) **Entrevista** — só texto no chat; (2) **Execução** — MCP Monday + `render_diagramas.py`.
+**Duas fases:** (1) **Entrevista** — só texto no chat; (2) **Execução** — MCP Monday.
 
-**Proibido na fase Entrevista** (inclui o turno em que você pergunta parâmetros ou “posso criar?”): qualquer MCP Monday (`create_item`, `create_doc`, `create_items`, `change_item_column_values`, `update_doc`, …), `render_diagramas.py`, e **usar sugestão como valor gravado** (título/branch só entram em **Respondidos** depois que o usuário confirmar ou corrigir).
+**Proibido na fase Entrevista** (inclui o turno em que você pergunta parâmetros ou “posso criar?”): qualquer MCP Monday (`create_item`, `create_doc`, `create_items`, `change_item_column_values`, `update_doc`, …), e **usar sugestão como valor gravado** (título/branch só entram em **Respondidos** depois que o usuário confirmar ou corrigir).
 
 **Única autorização para Executar:** resposta explícita do usuário à pergunta **“Posso criar no Monday exatamente com os parâmetros acima?”** (ou equivalente), **depois** do bloco `### Parâmetros Monday` com checklist fechada (sem **Em aberto** obrigatório).
 
@@ -34,6 +33,8 @@ Publica no Monday uma tarefa já especificada: item no quadro, documento na colu
 **Caminho feliz (2 turnos):** (1) agente — fixos + sugestões + lista final de subtarefas (padrão + extras) + **“Posso criar…?”**; (2) usuário — `sim` ou ajustes + `sim`; (3) agente — Executar.
 
 **Overrides de subtarefa** (ex.: UX): entram na **lista nominal** do resumo; não aplicar silenciosamente.
+
+**Resposta negativa** à pergunta “Posso criar…?” → não executar; aplicar a parada por recusa (§ Cronômetro (parada)).
 
 ## Entrada: documento pronto
 
@@ -49,7 +50,7 @@ Sem documento na invocação → pedir path, texto ou encaminhar para `/escrever
 
 **Regra central:** entrevistar **só** os parâmetros Monday antes de criar. Não reutilizar valores de sessões anteriores (quadro, grupo, branch, responsável, etc.).
 
-**Mermaid:** o Monday **não** renderiza Mermaid. **Qualquer** gráfico Mermaid do documento (flowchart, sequenceDiagram, etc.) deve ser **convertido em imagem PNG antes** de ser adicionado ao documento — nunca colar blocos ` ```mermaid ` no `create_doc` nem no markdown enviado ao Monday.
+**Diagramas:** o `.md` local mantém o bloco ` ```mermaid `. No Monday a imagem entra via GraphQL `create_doc_block` com `alignment: center` (§ Diagramas Mermaid) — não via `![…]` no markdown. Mermaid cru continua proibido.
 
 ## Monday — conexão (fase Execução)
 
@@ -184,91 +185,98 @@ Valores usados no time; quadro **sempre** Dia a dia — **não perguntar**:
 
 **Descontinuado (não usar):** grupo **Aguardando atribuição**; coluna **Status consolidado** (`status_1`).
 
+## Diagramas Mermaid
+
+O `.md` local **mantém** cada bloco ` ```mermaid `. No Monday a imagem **não** entra via `![…](url)` no markdown — o importador ignora `alignment` e a figura sai à esquerda. Inserir a imagem **só** com GraphQL `create_doc_block` já centralizada.
+
+**Helper** (pasta desta skill):
+
+```bash
+python3 preparar_markdown_monday.py CAMINHO.md /tmp/monday.md
+# → /tmp/monday.md
+# → /tmp/monday.md.diagramas.json   # [{n, marker, url}, …]
+```
+
+O script: (1) troca cada fence por `__DIAGRAMA_N__` **no lugar** (sem inventar linha em branco); (2) aplica o § Espaçamento; (3) grava o JSON com a URL mermaid.ink de cada diagrama. `python3 preparar_markdown_monday.py --self-check` confere o contrato.
+
+Markdown enviado ao `create_doc` (marcador colado no UC; `&nbsp;` só onde o `.md` já tinha linha em branco):
+
+```markdown
+- último passo do UC
+__DIAGRAMA_1__
+
+&nbsp;
+
+**UC seguinte — …**
+```
+
+**Depois do `create_doc`**, para cada entrada de `*.diagramas.json` (na ordem):
+
+1. `read_docs` (`include_blocks: true`) — achar o bloco de texto cujo conteúdo é exatamente `__DIAGRAMA_N__`; anotar esse `id` e o `id` do bloco **anterior**.
+2. Apagar o marcador (`delete_blocks` / `delete_doc_blocks`).
+3. GraphQL `create_doc_block` (`all_api_write` ou `execute_code`): `type: image`, `after_block_id` = bloco anterior, `content` = JSON string:
+
+```json
+{"publicUrl":"https://mermaid.ink/img/PAYLOAD","alignment":"center"}
+```
+
+`PAYLOAD` = Base64 **urlsafe** do miolo do fence (UTF-8; `+`→`-`, `/`→`_`; manter `=`). Sem query string. Não baixar a imagem; não usar Kroki. Única URL externa permitida: essa, uma por diagrama.
+
+**Proibido:** `![Diagrama…](…)` no markdown do Monday; inventar linha em branco / `&nbsp;` entre o último passo e o marcador/imagem; deixar `__DIAGRAMA_N__` no doc final; mermaid cru.
+
+Mermaid cru no documento continua proibido. `update_doc_block` / `replace_block` do MCP **não** usam para criar diagrama — só `create_doc_block` com `alignment: center`.
+
+Se for testar a URL antes de publicar: `curl -sS -o /dev/null -w "%{http_code} %{content_type}" URL` devolve `200` e `image/jpeg`. Um GET de `urllib` sem User-Agent pode receber 403; isso não significa diagrama quebrado.
+
 ## Espaçamento entre blocos (obrigatório)
 
 O `.md` em `docs/tarefas/` separa blocos com uma linha em branco (seção e seção, grupo de requisitos, caso de uso, grupo de critérios). O importador do Monday **apaga parágrafo vazio**: essa linha só delimita blocos e não vira espaço visível. Sem um parágrafo com conteúdo, as seções saem coladas.
 
 **Não alterar** o arquivo local. A transformação vale só para o markdown de `create_doc` e de `add_markdown_content`.
 
-Depois de remover os blocos ` ```mermaid `:
+Antes de enviar o markdown (o helper `preparar_markdown_monday.py` já aplica isto):
 
-1. Cada linha em branco que separa blocos de conteúdo vira um parágrafo sozinho com `&nbsp;`.
+1. Cada linha em branco que **já existe** no `.md` entre blocos de conteúdo vira um parágrafo sozinho com `&nbsp;`, e esse parágrafo entra no payload com linha em branco antes e depois:
+
+```markdown
+último item do bloco
+
+&nbsp;
+
+título do bloco seguinte
+```
+
+`&nbsp;` colado na linha anterior faz o importador engolir o título seguinte dentro do último item da lista.
 2. Várias linhas em branco seguidas viram **um** `&nbsp;`.
-3. Não inserir `&nbsp;` onde o `.md` não tem linha em branco (título colado no corpo, item colado no item).
+3. Não inserir `&nbsp;` onde o `.md` não tem linha em branco (título colado no corpo, item colado no item, **último passo do UC colado no `__DIAGRAMA_N__` / na imagem**).
 4. Não inserir no início nem no fim do documento.
+5. **Não** gerar linha em branco na troca mermaid→marcador — isso vira `&nbsp;` ou espaço vazio entre o UC e o diagrama (§ Diagramas Mermaid).
 
 No `read_docs` seguinte, cada um desses separadores tem de ser um bloco de texto. Se o importador comeu o `&nbsp;`, criar o bloco com `create_block` (`block_type: "text"`, `text_block_type: "NORMAL_TEXT"`, delta `[{insert: {text: "\u00a0"}}, {insert: {text: "\n"}}]`) em `after_block_id` do bloco anterior. Publicar sem esses blocos não está pronto.
 
-## Diagramas Mermaid no documento (obrigatório)
+### Coluna Documento
 
-**Qualquer** gráfico Mermaid — UC, fluxo, sequência, estado, etc. — deve ser **renderizado como PNG antes** de entrar no documento Monday. O Monday só exibe imagem; código Mermaid aparece como bloco de código sem renderização.
+A coluna Documento recebe **somente** o documento (`create_doc` com `column_id: monday_doc`). Nada mais.
 
-**Proibido:** adicionar ao documento blocos ` ```mermaid `, texto Mermaid cru ou diagramas não convertidos.
+### Conferir
 
-### Renderizar (só pelo script)
+Um `read_docs` (`include_blocks: true`):
 
-**Proibido montar a URL do diagrama à mão.** O único caminho é o script da skill, que lê os blocos do próprio `.md`, baixa o PNG e **verifica os bytes**:
-
-```bash
-# Cursor: ~/.cursor/skills/eduardolagares/criar-tarefa-no-monday/render_diagramas.py
-# Claude: ~/.claude/skills/criar-tarefa-no-monday/render_diagramas.py
-python3 <pasta-desta-skill>/render_diagramas.py \
-  docs/tarefas/<arquivo>.md /tmp/diagramas
-```
-
-Ele imprime uma linha por diagrama (`UC n <caminho> <largura>x<altura>`) e sai com **exit ≠ 0** quando:
-
-- o `flowchart` não está em `LR` — vertical vira tira alta e ilegível no `width: 700`;
-- a resposta não é PNG (renderer fora do ar devolve HTML/erro).
-
-**Altura não é limitada.** `sequenceDiagram` cresce na vertical por natureza; imagem alta no doc é aceitável e não motiva simplificar o diagrama.
-
-**Exit ≠ 0 → não publicar.** Corrigir o `.md` (ou o renderer no topo do script) e rodar de novo. Como o script lê o `.md`, o diagrama do Monday nunca divergir do arquivo local.
-
-**Nunca inserir imagem que não saiu do script.** Escrever mermaid solto no shell e colar URL no `create_block` foi exatamente o que publicou quatro imagens quebradas em `flowchart TD` — o endpoint `kroki.io/mermaid` vive fora do ar e ninguém percebe, porque o Monday aceita a URL e mostra imagem vazia.
-
-**Hospedagem no Monday (obrigatório):** depois do script, enviar **cada PNG como asset** do Monday e inserir no doc com `asset_id`. **Proibido** `public_url` de mermaid.ink, kroki ou outro host externo no `create_block` — hotlink quebra ou cai fora; `replace_block` com URL externa já publicou imagens inválidas.
-
-### Upload PNG → asset (antes de inserir no doc)
-
-Para cada arquivo `ucN.png` gerado pelo script (na ordem dos UCs):
-
-1. `get_asset_upload_url` — `fileName`, `contentType: image/png`, `fileSize` em bytes.
-2. `curl -si -X PUT` no `upload_url` com `--data-binary @ucN.png` — capturar header `ETag` (sem aspas).
-3. `finalize_asset_upload` — `uploadId`, `etag`, `boardId` do item pai, `itemId` da tarefa, `columnId: monday_doc`.
-4. **Asset id:** se a resposta trouxer `asset_id`, usar esse valor. Se falhar com `CellLimitExceededException` (coluna Documento já tem doc e não aceita anexo), o asset **mesmo assim é criado** — extrair `assetId` do JSON em `variables.value` / mensagem de erro (ex.: `"assetId":"3316844352"`).
-5. Guardar mapa `UC N → asset_id` para o passo seguinte.
-
-Detalhes e limites do board **Dia a dia**: [reference-mermaid-monday.md](reference-mermaid-monday.md) § Upload como asset Monday.
-
-### Inserir no documento
-
-1. **Não** enviar blocos ` ```mermaid ` no `create_doc` / `add_markdown_content`.
-2. Criar documento só com texto (títulos, prosa, RFs), já com o parágrafo `&nbsp;` de cada linha em branco que separa blocos (§ Espaçamento).
-3. `read_docs` com `include_blocks: true` — localizar o **último bloco** de cada UC (normalmente o último item da lista de passos).
-4. `update_doc` → `create_block` com `block_type: "image"`, **`asset_id`** (do upload acima), `width: 700`, `after_block_id` = id desse último bloco do UC. **Não** colocar `alignment` nesse objeto: o schema do MCP rejeita o campo e a chamada falha. O bloco nasce alinhado à esquerda. Em seguida, centralizar com `all_api_write` → `update_doc_block`: reenviar o `content` do bloco com `alignment` `center` (minúsculo), mantendo `assetId`, `width` e `url`. Sem esse passo a imagem fica à esquerda.
-5. Inserir **de UC 6 → UC 1** (ou apagar imagens erradas primeiro) para não deslocar âncoras. **Não** usar `replace_block` para corrigir posição — tende a jogar imagens no **fim** do doc; usar `delete_blocks` nas imagens mal colocadas + `create_block` com `after_block_id` correto.
-6. O separador entre blocos é o `&nbsp;` do § Espaçamento, não um bloco vazio. Bloco só com `\n` o importador apaga. Espaçador não corrige imagem com proporção ou largura errada.
-7. Verificar com **um** `read_docs` (blocos + comentários numa só leitura):
-   - onde o `.md` tem linha em branco entre blocos, o doc tem um bloco de texto `&nbsp;` (seções, grupos de requisitos, casos de uso, grupos de critérios); título e corpo do mesmo bloco continuam colados;
-   - sequência por UC: passos → imagem → parágrafo `&nbsp;` (quando o `.md` tem linha em branco ali) → título do próximo UC;
-   - exatamente uma imagem por UC, nenhuma solta no fim **nem no início** do doc (`create_block` sem `after_block_id` joga a imagem para o topo);
-   - cada imagem de diagrama com `alignment` `center` no content; `left` ou ausente → repetir `update_doc_block`. Não encerrar com imagem à esquerda;
-   - `aspectRatio` de cada bloco de imagem confere com o `largura x altura` impresso pelo script — proporções idênticas em diagramas diferentes significam imagem de erro;
-   - títulos de seção à esquerda, em negrito, com texto presente;
-   - nenhum título vazio/duplicado e nenhuma imagem fora do respectivo UC.
-8. Se algo falhar, corrigir e repetir `read_docs`; **não encerrar a criação sem essa validação**. Ela é o único passo que pega imagem quebrada ou fora de lugar — pular equivale a entregar o doc torto.
+- onde o `.md` tem linha em branco entre blocos, o doc tem um bloco de texto só com `&nbsp;`, e o título seguinte é um bloco próprio, não o final do bullet anterior;
+- **sem** `&nbsp;` (nem parágrafo vazio) entre o último passo do UC / prosa do Cenário e a imagem do diagrama, quando o `.md` colava o fence;
+- nenhum fence ` ```mermaid `, nenhum `__DIAGRAMA_N__` residual, nenhum `![Diagrama…](…)`;
+- cada diagrama é um bloco `image` com `publicUrl` em `https://mermaid.ink/img/` e `"alignment":"center"`;
+- nenhuma outra URL externa;
+- títulos de seção à esquerda, em negrito, com texto.
 
 ## Atualizar documento existente (sync)
 
 Quando o documento já existe e o conteúdo funcional mudou (feedback, renumeração de RFs, ajuste de texto):
 
-- **Sincronizar uma vez, no fim.** O markdown local (`docs/tarefas/…`) é a fonte da verdade. Fechar **todas** as alterações no arquivo e só então empurrar para o Monday — não sincronizar a cada rodada de feedback. No markdown enviado, aplicar o § Espaçamento (`&nbsp;` no lugar de cada linha em branco entre blocos). Não gravar `&nbsp;` no arquivo.
+- **Sincronizar uma vez, no fim.** O markdown local (`docs/tarefas/…`) é a fonte da verdade. Fechar **todas** as alterações no arquivo e só então empurrar para o Monday — não sincronizar a cada rodada de feedback. No markdown enviado, aplicar o § Diagramas Mermaid e o § Espaçamento. Não gravar `&nbsp;` nem a URL mermaid.ink no arquivo.
 - **Uma leitura, um plano de escrita.** Um único `read_docs` com `include_blocks: true` e `include_comments: true`; a partir daí calcular **todas** as operações e disparar. Não intercalar leitura → escrita → leitura → escrita, nem chamar `read_docs` separado para blocos e para comentários.
 - **Editar bloco a bloco é o padrão.** Mudança pontual (uma linha, um RF, um título) → `update_block` só nos blocos afetados, numa única chamada. Reescrever o corpo (`delete_blocks` + `add_markdown_content`) é exceção, reservada a mudança estrutural em cascata: renumeração de RFs, seções reagrupadas, ordem alterada. Refazer ~150 blocos para trocar uma linha custa minutos, força reler o doc inteiro e derruba a âncora de todos os comentários. **Não** decidir com base em preservar comentários.
-- **Diagrama só re-renderiza se o mermaid mudou.** Comparar o bloco mermaid do `.md` com o que já está publicado: fonte idêntica → manter a imagem existente, sem rodar o script e sem refazer o `create_block`.
 - **Comentários:** os ancorados em blocos reescritos somem junto; os de documento (sem âncora) sobrevivem. É aceitável — não é critério para escolher o método.
-- **Diagramas cujo texto mudou** (ex.: número de RF citado): atualizar o bloco mermaid no `.md`, rodar o script, **novo upload asset**, `delete_blocks` na imagem antiga e `create_block` + `after_block_id`, depois `update_doc_block` com `alignment` `center`. Bloco de imagem é imutável quanto ao arquivo: nunca deixar duas imagens no mesmo UC.
 - **Limites da API:** `delete_blocks` aceita ≤ 100 IDs por operação e `update_doc` ≤ 25 operações por chamada — dividir em lotes quando o doc for grande.
 
 ## Fluxo de criação
@@ -278,14 +286,13 @@ Quando o documento já existe e o conteúdo funcional mudou (feedback, renumera�
 2. Entrevista — só parâmetros Monday (checklist acima)
 3. get_board_info(boardId = Dia a dia `4571892384`)
 4. create_item — name, groupId = **Escrevendo**, columnValues (**Ação** = **Avaliar**; **Tipo**; **Solicitante**; **Projetos Impactados**; Branch em `texto`)
-5. Rodar o script `render_diagramas.py` sobre o `.md` — exit 0 obrigatório antes de seguir
-6. create_doc — location: item, item_id, column_id: monday_doc, markdown **sem** bloco mermaid e **com** `&nbsp;` em cada linha em branco que separa blocos (§ Espaçamento)
-7. Upload de **cada** `ucN.png` → asset Monday (`get_asset_upload_url` + PUT + `finalize_asset_upload`); obter `asset_id` por UC
-8. `update_doc` → `create_block` (imagem com **`asset_id`**, `width: 700`, sem `alignment`) com `after_block_id` após o último passo de cada UC; em seguida `update_doc_block` com `alignment` `center` no content completo do bloco
-9. create_items — subtarefas padrão com parentItemId, person + status por subtarefa
-10. change_item_column_values — só o que o `create_item` não gravou (Branch, Tipo, Solicitante, Projetos Impactados). Não encerrar com algum desses vazio
-11. `read_docs` (`include_blocks: true`) — validar ordem UC → imagem → próximo UC, `alignment` `center` em cada imagem e o parágrafo `&nbsp;` em cada linha em branco do `.md` (§ Espaçamento); `get_assets` se precisar conferir PNG
-12. Responder com URLs do item, documento e subtarefas
+5. `preparar_markdown_monday.py` → `/tmp/monday.md` + `/tmp/monday.md.diagramas.json`
+6. create_doc — location: item, item_id, column_id: monday_doc, markdown com `__DIAGRAMA_N__` (sem `![…]`)
+7. create_items — subtarefas padrão com parentItemId, person + status por subtarefa
+8. change_item_column_values — só o que o `create_item` não gravou (Branch, Tipo, Solicitante, Projetos Impactados). Não encerrar com algum desses vazio
+9. Para cada diagrama do JSON: apagar o bloco `__DIAGRAMA_N__` e `create_doc_block` `type: image` com `publicUrl` + `"alignment":"center"` (§ Diagramas Mermaid)
+10. `read_docs` (`include_blocks: true`) — § Conferir
+11. Parar o cronômetro (`monday_criado`, § Cronômetro (parada)) e responder com URLs do item, documento e subtarefas, incluindo a linha de tempo
 ```
 
 ### columnValues — formato
@@ -322,6 +329,21 @@ People (subtarefa): `{"personsAndTeams": [{"id": <user_id>, "kind": "person"}]}`
 - **Proibido** atribuir **Escrever** a uma pessoa fixa.
 - **Proibido** atribuir **Executar** ou **Corrigir** por defeito.
 
+## Cronômetro (parada)
+
+Encerra o relógio iniciado por `/escrever-tarefa` ou `/reportar-bug` (§ Cronômetro dessas skills). Só para com um destes motivos:
+
+- `monday_criado`: item publicado, após a conferência do documento.
+- `recusa_monday`: resposta negativa à pergunta “Posso criar no Monday exatamente com os parâmetros acima?”. Silêncio não para.
+
+Procedimento:
+
+1. Ler `escrever-tarefa-timer.json` no store persistente **do agente atual** (caminho listado em `user_info`). Sem arquivo, ou com `"status"` diferente de `"aberto"`: não mostrar tempo e não criar início.
+2. Acrescentar ao arquivo `stopped_at` (UTC), `duracao_segundos` (epoch atual menos `started_at`), `motivo` e `"status":"encerrado"`.
+3. Incluir no fim da saída: `Tempo desta tarefa: 1 h 12 min.` (segundos só abaixo de um minuto).
+
+Se o MCP falhar, não parar: a tentativa seguinte continua desde o `started_at` original.
+
 ## Saída no chat (obrigatória)
 
 ```markdown
@@ -331,7 +353,6 @@ People (subtarefa): `{"personsAndTeams": [{"id": <user_id>, "kind": "person"}]}`
 - Quadro / Grupo (Escrevendo) / Ação (Avaliar) / Branch (`dev-…` ou `dev-fix-…`) / Tipo / Solicitante / Projetos Impactados / Prioridade (se houver)
 
 **Documento:** [nome](doc_url)
-- Diagramas: N imagens (se aplicável)
 
 **Subtarefas:**
 1. Nome — responsável — status — url
@@ -342,17 +363,12 @@ People (subtarefa): `{"personsAndTeams": [{"id": <user_id>, "kind": "person"}]}`
 
 | Problema | Ação |
 |----------|------|
-| Imagens no fim ou no topo do doc | `delete_blocks` + `create_block` com `after_block_id` correto; `create_block` sem `after_block_id` vai para o topo |
-| Imagem vazia / `aspectRatio` igual em diagramas diferentes | Renderer devolveu erro. Rodar o script (ele detecta), trocar o renderer no topo dele, re-upload asset e reinserir com `asset_id` |
-| Imagens só no fim do doc (após CAs) | Causa comum: `replace_block` ou `create_block` sem `after_block_id`. `delete_blocks` nas imagens + `create_block` após o último passo de cada UC |
-| URL mermaid.ink / kroki no doc | Proibido. Só PNG do script + `asset_id` Monday |
-| Diagrama vertical (`flowchart TD`) | Reescrever em `flowchart LR` no `.md` e rodar o script; ele recusa TD |
-| Imagem sobreposta ao texto | Medir o PNG e a altura exibida; corrigir orientação/proporção e substituir a imagem. Espaçadores não corrigem geometria errada |
-| Diagrama ilegível por ser muito largo | Simplificar nós/rótulos ou reorganizar o fluxo; renderizar e medir novamente antes de publicar |
+| Mermaid cru, `![Diagrama…](…)` no markdown, ou `__DIAGRAMA_N__` residual | Helper + `create_doc_block` com `alignment: center` (§ Diagramas Mermaid) |
+| Espaço / `&nbsp;` entre último passo do UC e a imagem | A troca inventou linha em branco. Regenerar com o helper (marcador colado) ou `delete_blocks` no `&nbsp;` indevido |
+| Imagem do diagrama à esquerda | Foi criada via markdown/`replace_block`. Apagar e `create_doc_block` com `{"publicUrl":"…","alignment":"center"}` |
+| Título de seção dentro do bullet anterior | O `&nbsp;` foi colado na linha anterior. Reenviar com linha em branco antes e depois do `&nbsp;` (não inventar linha em branco antes da imagem do UC) |
 | Título vazio, duplicado ou desalinhado | `read_docs`; remover duplicata e normalizar conteúdo, negrito e alinhamento `LEFT` |
 | Seções coladas, sem a linha em branco do `.md` | O importador apagou o parágrafo vazio. Inserir `&nbsp;` (§ Espaçamento) ou `create_block` com `\u00a0` entre os blocos. Não editar o `.md` |
-| Imagem de diagrama à esquerda | `update_doc_block` com o content do bloco e `alignment` `center`. Não passar `alignment` no `create_block` do MCP |
-| Mermaid como código no Monday | Remover; substituir por imagem |
 | Label de status inexistente | `get_board_info` → labels exatos. Em **Tipo**, **Solicitante** e **Projetos Impactados**, não criar label; voltar à entrevista |
 | Tipo, Solicitante ou Projetos Impactados vazio | Não publicar. Os três são obrigatórios |
 | Slug de Impactos sem label no dropdown | Não criar label. Perguntar qual label existente usar |
@@ -363,7 +379,7 @@ People (subtarefa): `{"personsAndTeams": [{"id": <user_id>, "kind": "person"}]}`
 
 ## Proibido
 
-- Chamar MCP Monday ou `render_diagramas.py` **antes** da confirmação explícita à **“Posso criar no Monday exatamente com os parâmetros acima?”**
+- Chamar MCP Monday **antes** da confirmação explícita à **“Posso criar no Monday exatamente com os parâmetros acima?”**
 - **Mesmo turno:** texto de entrevista ou “vou confirmar…” **e** qualquer tool de Execução
 - Tratar “gera o monday”, “sim”, documento pronto ou pedido de subtarefa extra como substituto do **“Posso criar…?”**
 - Assumir título, branch, prioridade, Tipo, Solicitante ou Projetos Impactados sem resposta do utilizador na checklist (sugestão ≠ confirmado)
@@ -371,10 +387,13 @@ People (subtarefa): `{"personsAndTeams": [{"id": <user_id>, "kind": "person"}]}`
 - Atribuir **Escrever** a uma pessoa fixa; o owner é o usuário atual de `get_user_context`
 - Criar label novo em **Tipo**, **Solicitante** ou **Projetos Impactados**
 - Criar item “proativamente” para poupar um turno de chat
-- Inserir diagramas com `public_url` de mermaid.ink ou qualquer CDN externo no Monday doc
-- Gravar `&nbsp;` no `.md` da tarefa, ou publicar o documento Monday sem o parágrafo `&nbsp;` onde o arquivo tem linha em branco entre blocos
-- Publicar imagem de diagrama alinhada à esquerda, ou colocar `alignment` no `create_block` do MCP
-- Usar `replace_block` como atalho para “mover” imagem entre UCs
+- Gravar o cronômetro em `docs/tarefas/` ou na pasta da skill
+- Colar Mermaid cru no documento
+- Inserir diagrama via `![…](mermaid.ink)` no markdown do Monday (fica sem `alignment`)
+- Colar URL externa que não seja a imagem `https://mermaid.ink/img/` gerada do diagrama do `.md`
+- Inventar linha em branco / `&nbsp;` entre o texto do UC (ou Cenário) e o marcador/imagem quando o `.md` cola o fence
+- Publicar com `__DIAGRAMA_N__` residual ou diagrama sem `"alignment":"center"`
+- Gravar `&nbsp;` ou a URL mermaid.ink no `.md` da tarefa, ou publicar o documento Monday sem o parágrafo `&nbsp;` onde o arquivo tem linha em branco entre blocos
 
 ## Skills relacionadas
 
@@ -385,8 +404,3 @@ People (subtarefa): `{"personsAndTeams": [{"id": <user_id>, "kind": "person"}]}`
 | `monday-task-info` | Ler tarefa existente (somente leitura) |
 
 **Ordem típica:** `/escrever-tarefa` ou `/reportar-bug` → documento pronto → `/criar-tarefa-no-monday` com o ficheiro ou texto.
-
-## Referência adicional
-
-- Renderização, estado dos renderers e posicionamento de imagens: [reference-mermaid-monday.md](reference-mermaid-monday.md)
-- Script obrigatório de diagramas: `render_diagramas.py` (nesta pasta)
